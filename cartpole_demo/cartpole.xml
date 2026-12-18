@@ -1,0 +1,57 @@
+<!-- Adapted from Gymnasium's InvertedPendulum-v5 asset.
+     SI units: m, kg, s, N; compiler joint angles below are in degrees.
+     Explicit masses keep size edits from silently changing material density.
+     Values are illustrative, not measured hardware calibration. -->
+<mujoco model="tall cart pole">
+  <compiler inertiafromgeom="true" angle="degree"/>
+  <default>
+    <joint armature="0" limited="true"/>
+    <geom contype="0" conaffinity="0" friction="1 0.1 0.1"/>
+  </default>
+  <!-- 25 physics steps = 50 ms; 50 steps = 100 ms. -->
+  <option gravity="0 0 -9.81" integrator="RK4" timestep="0.002"/>
+  <custom>
+    <!-- Both termination and the cart-mounted guide sites use this angle. -->
+    <numeric name="fall_angle_deg" data="15"/>
+  </custom>
+  <worldbody>
+    <light pos="0 -3 5" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
+    <!-- Front view of the x-z plane, framed for the tall pole and guide rays. -->
+    <camera name="overview" pos="0 -4.4 1.4" xyaxes="1 0 0 0 0 1" fovy="45"/>
+    <geom name="rail" type="capsule" fromto="-1.3 0 0 1.3 0 0"
+          size="0.025" rgba="0.4 0.45 0.55 1"/>
+    <body name="cart" pos="0 0 0.12">
+      <!-- Slider: Coulomb friction in N; viscous damping in N s/m. -->
+      <joint name="slider" type="slide" axis="1 0 0" range="-1 1"
+             frictionloss="0.2" damping="1.0"/>
+      <!-- Box size is HALF-width, HALF-depth, HALF-height: 0.50 x 0.32 x 0.24 m. -->
+      <geom name="cart" type="box" size="0.25 0.16 0.12" mass="10"
+            rgba="0.15 0.45 0.85 1"/>
+      <!-- Massless, noncolliding sites follow the CART, not the rotating pole.
+           Endpoints: 2.7 * sin/cos(15 degrees), relative to the hinge at z=0.14.
+           The wrapper updates their angle from fall_angle_deg when loading. -->
+      <site name="limit_minus" type="capsule" size="0.012"
+            fromto="0 0 0.14 -0.698811 0 2.748000" rgba="1 0.35 0.2 0.65"/>
+      <site name="limit_plus" type="capsule" size="0.012"
+            fromto="0 0 0.14 0.698811 0 2.748000" rgba="1 0.35 0.2 0.65"/>
+      <body name="pole" pos="0 0 0.14">
+        <!-- Hinge: viscous damping in N m s/rad; Coulomb friction in N m.
+             Wide joint limits allow actual falling; the red guides are not stops. -->
+        <joint name="hinge" type="hinge" axis="0 1 0" range="-180 180"
+               damping="0.005" frictionloss="0.0002"/>
+        <!-- Pole centerline is 2.4 m: exactly 4 times the original 0.6 m. -->
+        <geom name="cpole" type="capsule" fromto="0 0 0 0 0 2.4"
+              size="0.035" mass="2" rgba="0.15 0.8 0.7 1"/>
+        <!-- Larger top ball: radius 0.18 m, mass 2 kg. -->
+        <geom name="top_ball" type="sphere" pos="0 0 2.4" size="0.18"
+              mass="2" rgba="1 0.72 0.12 1"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <!-- gear=1: command and actuator force are cart force in N.
+         Tune command saturation and independent force saturation together. -->
+    <motor name="slide" joint="slider" gear="1" ctrllimited="true"
+           ctrlrange="-100 100" forcelimited="true" forcerange="-100 100"/>
+  </actuator>
+</mujoco>
