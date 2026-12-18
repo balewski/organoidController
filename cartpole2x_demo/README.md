@@ -14,6 +14,7 @@ shell's current directory:
 ├── cartpole_demo/
 ├── cartpole2x_demo/
 ├── linefollower_demo/
+├── invPendulum_demo/
 └── videos/              # local recordings, CSV traces, and previews; not pushed
 ```
 

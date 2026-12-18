@@ -24,7 +24,8 @@ open ../videos/linefollower-*.mp4
 
 The default run stops after one lap, or after 60 simulated seconds if the robot
 has not finished. Video and CSV outputs go to the shared top-level `videos/`
-directory, alongside `cartpole_demo/`, `cartpole2x_demo/`, and `linefollower_demo/`.
+directory, alongside `cartpole_demo/`, `cartpole2x_demo/`, `linefollower_demo/`,
+and `invPendulum_demo/`.
 Output paths are resolved relative to the script, independently of the shell's
 working directory. Recordings remain local and are excluded from Git.
 
