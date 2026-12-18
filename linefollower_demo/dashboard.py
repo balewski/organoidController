@@ -45,10 +45,12 @@ class PlotDashboard(gym.Wrapper):
                   font=self.font, fill=(20, 35, 50))
         draw.rounded_rectangle((width - 180, 12, width - 12, 53), radius=7, fill=(17, 23, 33))
         draw.text((width - 166, 21), f"t = {self.info['elapsed_time']:5.2f} s", font=self.title_font, fill='white')
-        # Inset at lower right leaves the full track and title visible.
-        canvas.paste(Image.fromarray(self.env.unwrapped.closeup()), (width - 230, height - 230))
-        draw.rectangle((width - 230, height - 230, width - 10, height - 10), outline=(65, 75, 90), width=2)
-        draw.text((width - 220, height - 225), 'Optical sensors / wheels', font=self.font, fill=(20, 35, 50))
+        # Keep the inset in the empty middle so all alternating turns stay visible.
+        inset_x, inset_y = (width - 220) // 2, (height - 220) // 2
+        canvas.paste(Image.fromarray(self.env.unwrapped.closeup()), (inset_x, inset_y))
+        draw.rectangle((inset_x, inset_y, inset_x + 220, inset_y + 220), outline=(65, 75, 90), width=2)
+        draw.rectangle((inset_x + 2, inset_y + 2, inset_x + 218, inset_y + 24), fill=(245, 245, 242))
+        draw.text((inset_x + 10, inset_y + 5), 'Optical sensors / wheels', font=self.font, fill=(20, 35, 50))
         data = np.asarray(self.samples)
         green, orange = (65, 215, 145), (255, 165, 65)
         panels = [

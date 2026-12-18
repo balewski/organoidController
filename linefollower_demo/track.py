@@ -9,8 +9,11 @@ class Track:
             raise ValueError("Track width must be positive")
         self.width = width
         t = np.linspace(0, 2 * np.pi, samples, endpoint=False)
-        self.points = np.column_stack([1.4 * np.cos(t) + .18 * np.cos(2 * t),
-                                       np.sin(t) - .14 * np.sin(3 * t)])
+        # Six outward lobes and six inward bends give alternating left/right
+        # steering throughout the circuit, rather than a mostly convex loop.
+        radius = 1.25 + .14 * np.cos(6 * t)
+        self.points = np.column_stack([1.15 * radius * np.cos(t),
+                                       .90 * radius * np.sin(t)])
         self.segments = np.roll(self.points, -1, axis=0) - self.points
         self.lengths = np.linalg.norm(self.segments, axis=1)
         self.starts = np.r_[0, np.cumsum(self.lengths[:-1])]

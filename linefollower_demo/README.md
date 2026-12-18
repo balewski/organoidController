@@ -8,6 +8,11 @@ motor, and the right sensor controls only the right motor. The robot has real
 MuJoCo wheel-ground contacts, inertia, friction, a rear ball caster, finite motor
 torque, and two downward-facing optical reflectance sensors.
 
+The closed loop has **six left-turning and six right-turning sections**:
+six outward lobes alternate with six inward bends. The inset sits in the empty
+center so none of the turns are hidden. The two optical P controllers handle
+these changes of direction without using the track map.
+
 ## Run in the existing Podman image
 
 ```sh
@@ -103,11 +108,14 @@ sensors can see only white; this simple controller has no search/recovery mode.
 | Motor torque limit / velocity gain | ±0.12 N·m / 0.02 N·m·s/rad | `robot.xml` |
 | Track width | 0.06 m | `--line-width` |
 | Sensor noise standard deviation | 0.005 reflectance units | `--sensor-noise` |
-| Closed-loop curve | 600 segments with changing curvature | `track.py` |
+| Closed-loop curve | 600 segments, six left and six right bends | `track.py` |
 
 Paint is thin, noncolliding geometry: it does not guide the wheels mechanically.
 `track.py` generates it at model load time, so visible geometry and sensor
-readings stay aligned when the curve is edited. Retune speed/gain if geometry,
+readings stay aligned when the curve is edited. The radius is
+`1.25 + 0.14 * cos(6*t)` meters, with x/y scaling of 1.15/0.90. The cosine
+frequency controls the number of lobes and its amplitude controls bend depth.
+Retune speed/gain if geometry,
 sensor spacing, line width, or timing changes substantially. Friction and sensor
 parameters are illustrative rather than calibrated against specific hardware.
 
@@ -129,11 +137,11 @@ rl-py -m unittest -v test_linefollower.py
 rl-py render_preview.py  # Regenerate the README image after changing the model.
 ```
 
-Verified default run (seed 7): one lap in **32.70 s**, 654 control steps,
-**0.44 cm RMS** and **1.99 cm peak** tracking error. All seven tests passed,
+Verified default run (seed 7): one lap in **38.45 s**, 769 control steps,
+**0.89 cm RMS** and **1.91 cm peak** tracking error. All eight tests passed,
 including full circuits from six starting points, independent sensor wiring,
 paint/floor discrimination, motor saturation, reset, and dashboard rendering.
-The 655-frame MP4 includes the reset frame; its matching CSV records every
+The 770-frame MP4 includes the reset frame; its matching CSV records every
 control interval. These results apply to the supplied geometry and defaults.
 
 To keep recordings out of Git in a fresh clone, add the local exclusions:

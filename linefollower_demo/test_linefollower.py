@@ -38,11 +38,20 @@ class LineFollowerTests(unittest.TestCase):
         right = track.reflectance(track.points[index] - .03 * normal)
         self.assertLess(abs(left - right), .05)
 
+    def test_course_has_six_left_and_six_right_turning_sections(self):
+        track = Track()
+        following = np.roll(track.segments, -1, axis=0)
+        turns = track.segments[:, 0] * following[:, 1] - track.segments[:, 1] * following[:, 0]
+        signs = np.sign(turns[np.abs(turns) > 1e-10])
+        self.assertEqual(np.count_nonzero(signs != np.roll(signs, 1)), 12)
+        self.assertGreater(np.mean(signs > 0), .2)
+        self.assertGreater(np.mean(signs < 0), .2)
+
     def test_closed_loop_completion_at_multiple_starts(self):
         controller = SensorPController()
         env = LineFollowerEnv(max_steps=1200)
         try:
-            for seed, start in enumerate([0, 100, 200, 300, 400, 500]):
+            for seed, start in enumerate([0, 75, 150, 250, 375, 500]):
                 observation, info = env.reset(seed=seed, options={'start_index': start})
                 self.assertEqual(observation.shape, (2,))
                 peak = 0.
