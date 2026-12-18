@@ -11,7 +11,10 @@
     <geom contype="0" conaffinity="0"/>
   </default>
   <custom>
-    <numeric name="fall_angle_deg" data="15"/>
+    <numeric name="fall_angle_deg" data="45"/>
+    <!-- tau = torque_constant * current. 2 A retains the existing 1 N m cap. -->
+    <numeric name="torque_constant" data="0.5"/>
+    <numeric name="current_limit" data="2"/>
   </custom>
   <worldbody>
     <light pos="-1 -2 3" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
@@ -28,9 +31,9 @@
           quat="0.70710678 0.70710678 0 0" size="0.09 0.006" rgba="0.65 0.7 0.75 1"/>
     <!-- Visual angle references only; no mechanical stops. -->
     <site name="limit_minus" type="capsule" size="0.003"
-          fromto="0 -0.14 0.27 -0.181173 -0.14 0.946148" rgba="1 0.35 0.2 0.6"/>
+          fromto="0 -0.14 0.27 -0.494975 -0.14 0.764975" rgba="1 0.35 0.2 0.6"/>
     <site name="limit_plus" type="capsule" size="0.003"
-          fromto="0 -0.14 0.27 0.181173 -0.14 0.946148" rgba="1 0.35 0.2 0.6"/>
+          fromto="0 -0.14 0.27 0.494975 -0.14 0.764975" rgba="1 0.35 0.2 0.6"/>
     <body name="pendulum" pos="0 -0.14 0.27">
       <!-- Motor axis is +y. theta=0 is vertical UP. Positive theta leans +x.
            armature: rotor inertia (kg m^2); damping: N m s/rad;
@@ -52,7 +55,8 @@
     </body>
   </worldbody>
   <actuator>
-    <!-- Direct drive: action is torque in N m. Change both limits together. -->
+    <!-- Direct drive: action is torque in N m. Runtime limits are derived
+         from torque_constant * current_limit; these defaults match 0.5 * 2. -->
     <motor name="drive" joint="motor_shaft" gear="1" ctrllimited="true"
            ctrlrange="-1 1" forcelimited="true" forcerange="-1 1"/>
   </actuator>
