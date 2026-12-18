@@ -1,5 +1,7 @@
 # Cart-pole in Podman
 
+![Single pendulum: rectangular cart, tall pole with a tip ball, and orange angular limits.](assets/plant.png)
+
 Python and all RL dependencies run inside `rl-mujoco:latest`. The image uses
 native Linux ARM64, Python 3.11, CPU rendering through OSMesa, and system FFmpeg.
 The project and videos stay on the Mac through a bind mount. Both demos share

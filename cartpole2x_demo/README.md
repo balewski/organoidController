@@ -1,5 +1,7 @@
 # Double-pendulum cart in Podman
 
+![Double pendulum: rectangular cart and two stacked poles with tip balls, connected by a passive hinge.](assets/plant.png)
+
 This separate demo extends `cartpole_demo` with a second identical pendulum on
 top of the first. The original demo is unchanged. It reuses `rl-mujoco:latest`;
 no image rebuild or macOS Python installation is needed.
