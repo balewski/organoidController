@@ -1,0 +1,81 @@
+<!-- Direct-drive inverted pendulum. SI units: m, kg, s, N m.
+     The motor housing is fixed; the pendulum is rigidly attached to its shaft.
+     Parameters are illustrative, not a calibrated model of a particular motor. -->
+<mujoco model="motor shaft inverted pendulum">
+  <compiler angle="degree" inertiafromgeom="true"/>
+  <option gravity="0 0 -9.81" timestep="0.002" integrator="RK4"/>
+  <visual>
+    <global offwidth="800" offheight="600"/>
+  </visual>
+  <default>
+    <geom contype="0" conaffinity="0"/>
+  </default>
+  <custom>
+    <numeric name="guide_angle_deg" data="15"/>
+    <numeric name="loss_angle_deg" data="30"/>
+    <numeric name="fall_angle_deg" data="80"/>
+    <!-- tau = torque_constant * current. Runtime current cap is calculated
+         at +/-15 deg, zero speed, including friction and 10% restoring reserve. -->
+    <numeric name="torque_constant" data="0.5"/>
+  </custom>
+  <worldbody>
+    <light pos="-1 -2 3" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
+    <camera name="overview" pos="0.45 -1.65 0.65"
+            xyaxes="0.965 0.263 0 -0.027 0.099 0.995" fovy="45"/>
+    <!-- Fixed base and motor mount. All geometry here belongs to the world. -->
+    <geom name="base" type="box" pos="0 0.04 0.035" size="0.23 0.19 0.035"
+          rgba="0.3 0.36 0.43 1"/>
+    <geom name="pedestal" type="box" pos="0 0.06 0.16" size="0.045 0.055 0.10"
+          rgba="0.45 0.5 0.55 1"/>
+    <geom name="motor_housing" type="cylinder" pos="0 0.04 0.27"
+          quat="0.70710678 0.70710678 0 0" size="0.105 0.10" rgba="0.13 0.4 0.78 1"/>
+    <geom name="motor_face" type="cylinder" pos="0 -0.065 0.27"
+          quat="0.70710678 0.70710678 0 0" size="0.09 0.006" rgba="0.65 0.7 0.75 1"/>
+    <!-- Visual angle references only; no mechanical stops. -->
+    <site name="limit_minus" type="capsule" size="0.003"
+          fromto="0 -0.14 0.27 -0.181173 -0.14 0.946148" rgba="1 0.35 0.2 0.6"/>
+    <site name="limit_plus" type="capsule" size="0.003"
+          fromto="0 -0.14 0.27 0.181173 -0.14 0.946148" rgba="1 0.35 0.2 0.6"/>
+    <!-- Dashed world-vertical reference: perfect alignment (theta=0). -->
+    <site name="upright_0" type="capsule" size="0.002" fromto="0 -0.15 0.28 0 -0.15 0.32" rgba="0.85 0.9 1 0.8"/>
+    <site name="upright_1" type="capsule" size="0.002" fromto="0 -0.15 0.35 0 -0.15 0.39" rgba="0.85 0.9 1 0.8"/>
+    <site name="upright_2" type="capsule" size="0.002" fromto="0 -0.15 0.42 0 -0.15 0.46" rgba="0.85 0.9 1 0.8"/>
+    <site name="upright_3" type="capsule" size="0.002" fromto="0 -0.15 0.49 0 -0.15 0.53" rgba="0.85 0.9 1 0.8"/>
+    <site name="upright_4" type="capsule" size="0.002" fromto="0 -0.15 0.56 0 -0.15 0.60" rgba="0.85 0.9 1 0.8"/>
+    <site name="upright_5" type="capsule" size="0.002" fromto="0 -0.15 0.63 0 -0.15 0.67" rgba="0.85 0.9 1 0.8"/>
+    <site name="upright_6" type="capsule" size="0.002" fromto="0 -0.15 0.70 0 -0.15 0.74" rgba="0.85 0.9 1 0.8"/>
+    <site name="upright_7" type="capsule" size="0.002" fromto="0 -0.15 0.77 0 -0.15 0.81" rgba="0.85 0.9 1 0.8"/>
+    <site name="upright_8" type="capsule" size="0.002" fromto="0 -0.15 0.84 0 -0.15 0.88" rgba="0.85 0.9 1 0.8"/>
+    <site name="upright_9" type="capsule" size="0.002" fromto="0 -0.15 0.91 0 -0.15 0.95" rgba="0.85 0.9 1 0.8"/>
+    <body name="pendulum" pos="0 -0.14 0.27">
+      <!-- Motor axis is +y. theta=0 is vertical UP. Positive theta leans +x.
+           armature: rotor inertia (kg m^2); damping: N m s/rad;
+           frictionloss: Coulomb bearing friction (N m). -->
+      <joint name="motor_shaft" type="hinge" axis="0 1 0" limited="false"
+             armature="0.001" damping="0.02" frictionloss="0.005"/>
+      <geom name="shaft" type="cylinder" pos="0 0.035 0"
+            quat="0.70710678 0.70710678 0 0" size="0.016 0.05" mass="0.02"
+            rgba="0.7 0.75 0.8 1"/>
+      <geom name="hub" type="cylinder" quat="0.70710678 0.70710678 0 0"
+            size="0.04 0.018" mass="0.02" rgba="0.18 0.2 0.24 1"/>
+      <geom name="shaft_marker" type="box" pos="0 -0.02 0.018"
+            size="0.003 0.002 0.018" mass="0.0001" rgba="1 1 1 1"/>
+      <!-- A rigid 0.6 m rod and tip ball rotate together with the motor shaft. -->
+      <geom name="rod" type="capsule" fromto="0 0 0 0 0 0.6" size="0.012"
+            mass="0.15" rgba="0.1 0.8 0.7 1"/>
+      <geom name="tip_ball" type="sphere" pos="0 0 0.6" size="0.055"
+            mass="0.12" rgba="1 0.72 0.12 1"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <!-- Direct drive: action is torque in N m. Environment replaces these
+         placeholder bounds with its computed recovery-current limit. -->
+    <motor name="drive" joint="motor_shaft" gear="1" ctrllimited="true"
+           ctrlrange="-1 1" forcelimited="true" forcerange="-1 1"/>
+  </actuator>
+  <sensor>
+    <jointpos name="encoder_angle" joint="motor_shaft"/>
+    <jointvel name="encoder_velocity" joint="motor_shaft"/>
+    <actuatorfrc name="applied_motor_torque" actuator="drive"/>
+  </sensor>
+</mujoco>

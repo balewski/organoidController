@@ -1,0 +1,93 @@
+<!-- Adapted from Gymnasium's InvertedPendulum-v5 asset.
+     SI units: m, kg, s, N; compiler joint angles below are in degrees.
+     Explicit masses keep size edits from silently changing material density.
+     Values are illustrative, not measured hardware calibration. -->
+<mujoco model="tall cart pole">
+  <compiler inertiafromgeom="true" angle="degree"/>
+  <default>
+    <joint armature="0" limited="true"/>
+    <geom contype="0" conaffinity="0" friction="1 0.1 0.1"/>
+  </default>
+  <!-- 25 physics steps = 50 ms; 50 steps = 100 ms. -->
+  <option gravity="0 0 -9.81" integrator="RK4" timestep="0.002"/>
+  <custom>
+    <!-- Visual guides, control-loss marker, and final fall stop are separate. -->
+    <numeric name="guide_angle_deg" data="15"/>
+    <numeric name="loss_angle_deg" data="30"/>
+    <numeric name="fall_angle_deg" data="80"/>
+  </custom>
+  <worldbody>
+    <light pos="0 -3 5" dir="0 0 -1" diffuse="0.9 0.9 0.9"/>
+    <!-- Stationary front view: the cart visibly moves along the world-fixed rail. -->
+    <camera name="overview" pos="0 -6.9 1.4" xyaxes="1 0 0 0 0 1" fovy="45"/>
+    <!-- Twenty metres of cart travel; rail extends beyond the slider stops. -->
+    <geom name="rail" type="capsule" fromto="-10.3 0 0 10.3 0 0"
+          size="0.025" rgba="0.4 0.45 0.55 1"/>
+    <!-- One-metre world-fixed markers make cart travel visible. -->
+    <geom name="rail_marker_minus10" type="box" pos="-10 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_minus9" type="box" pos="-9 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_minus8" type="box" pos="-8 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_minus7" type="box" pos="-7 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_minus6" type="box" pos="-6 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_minus5" type="box" pos="-5 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_minus4" type="box" pos="-4 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_minus3" type="box" pos="-3 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_minus2" type="box" pos="-2 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_minus1" type="box" pos="-1 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_0" type="box" pos="0 0 0.03" size=".025 0.09 0.008" rgba="1 0.72 0.12 1"/>
+    <geom name="rail_marker_1" type="box" pos="1 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_2" type="box" pos="2 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_3" type="box" pos="3 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_4" type="box" pos="4 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_5" type="box" pos="5 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_6" type="box" pos="6 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_7" type="box" pos="7 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_8" type="box" pos="8 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_9" type="box" pos="9 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <geom name="rail_marker_10" type="box" pos="10 0 0.03" size=".01 0.09 0.008" rgba="0.7 0.75 0.82 1"/>
+    <body name="cart" pos="0 0 0.12">
+      <!-- Slider: Coulomb friction in N; viscous damping in N s/m. -->
+      <joint name="slider" type="slide" axis="1 0 0" range="-10 10"
+             frictionloss="0.2" damping="1.0"/>
+      <!-- Box size is HALF-width, HALF-depth, HALF-height: 0.50 x 0.32 x 0.24 m. -->
+      <geom name="cart" type="box" size="0.25 0.16 0.12" mass="10"
+            rgba="0.15 0.45 0.85 1"/>
+      <!-- Massless, noncolliding sites follow the CART, not the rotating pole.
+           Endpoints: 2.7 * sin/cos(15 degrees), relative to the hinge at z=0.14.
+           The wrapper updates their angle from guide_angle_deg when loading. -->
+      <site name="limit_minus" type="capsule" size="0.012"
+            fromto="0 0 0.14 -0.698811 0 2.748000" rgba="1 0.35 0.2 0.65"/>
+      <site name="limit_plus" type="capsule" size="0.012"
+            fromto="0 0 0.14 0.698811 0 2.748000" rgba="1 0.35 0.2 0.65"/>
+      <!-- Dashed perfect-upright reference, translating with the cart. -->
+      <site name="upright_0" type="capsule" size="0.006" fromto="0 -0.045 0.140 0 -0.045 0.310" rgba="0.85 0.9 1 0.8"/>
+      <site name="upright_1" type="capsule" size="0.006" fromto="0 -0.045 0.410 0 -0.045 0.580" rgba="0.85 0.9 1 0.8"/>
+      <site name="upright_2" type="capsule" size="0.006" fromto="0 -0.045 0.680 0 -0.045 0.850" rgba="0.85 0.9 1 0.8"/>
+      <site name="upright_3" type="capsule" size="0.006" fromto="0 -0.045 0.950 0 -0.045 1.120" rgba="0.85 0.9 1 0.8"/>
+      <site name="upright_4" type="capsule" size="0.006" fromto="0 -0.045 1.220 0 -0.045 1.390" rgba="0.85 0.9 1 0.8"/>
+      <site name="upright_5" type="capsule" size="0.006" fromto="0 -0.045 1.490 0 -0.045 1.660" rgba="0.85 0.9 1 0.8"/>
+      <site name="upright_6" type="capsule" size="0.006" fromto="0 -0.045 1.760 0 -0.045 1.930" rgba="0.85 0.9 1 0.8"/>
+      <site name="upright_7" type="capsule" size="0.006" fromto="0 -0.045 2.030 0 -0.045 2.200" rgba="0.85 0.9 1 0.8"/>
+      <site name="upright_8" type="capsule" size="0.006" fromto="0 -0.045 2.300 0 -0.045 2.470" rgba="0.85 0.9 1 0.8"/>
+      <site name="upright_9" type="capsule" size="0.006" fromto="0 -0.045 2.570 0 -0.045 2.740" rgba="0.85 0.9 1 0.8"/>
+      <body name="pole" pos="0 0 0.14">
+        <!-- Hinge: viscous damping in N m s/rad; Coulomb friction in N m.
+             Wide joint limits allow actual falling; the red guides are not stops. -->
+        <joint name="hinge" type="hinge" axis="0 1 0" range="-180 180"
+               damping="0.005" frictionloss="0.0002"/>
+        <!-- Pole centerline is 2.4 m: exactly 4 times the original 0.6 m. -->
+        <geom name="cpole" type="capsule" fromto="0 0 0 0 0 2.4"
+              size="0.035" mass="2" rgba="0.15 0.8 0.7 1"/>
+        <!-- Larger top ball: radius 0.18 m, mass 2 kg. -->
+        <geom name="top_ball" type="sphere" pos="0 0 2.4" size="0.18"
+              mass="2" rgba="1 0.72 0.12 1"/>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <!-- gear=1: command and actuator force are cart force in N.
+         Tune command saturation and independent force saturation together. -->
+    <motor name="slide" joint="slider" gear="1" ctrllimited="true"
+           ctrlrange="-100 100" forcelimited="true" forcerange="-100 100"/>
+  </actuator>
+</mujoco>
