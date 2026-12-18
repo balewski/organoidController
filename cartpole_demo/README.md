@@ -4,19 +4,20 @@
 
 Python and all RL dependencies run inside `rl-mujoco:latest`. The image uses
 native Linux ARM64, Python 3.11, CPU rendering through OSMesa, and system FFmpeg.
-The project and videos stay on the Mac through a bind mount. Both demos share
+The project and videos stay on the Mac through a bind mount. All demos share
 the top-level output directory:
 
 ```text
 2026_organoidController/
 ├── cartpole_demo/
 ├── cartpole2x_demo/
+├── linefollower_demo/
 └── videos/              # local recordings, CSV traces, and previews; not pushed
 ```
 
 The default output path is anchored to the script location, so launching a demo
 from another working directory still writes to this shared `videos/` directory.
-Only the two demo directories are tracked. This checkout excludes `/videos/`
+Only demo source directories are tracked. This checkout excludes `/videos/`
 and `.DS_Store` through `.git/info/exclude`. To apply the same local exclusions
 after cloning elsewhere:
 

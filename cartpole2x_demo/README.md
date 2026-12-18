@@ -6,17 +6,18 @@ This separate demo extends `cartpole_demo` with a second identical pendulum on
 top of the first. The original demo is unchanged. It reuses `rl-mujoco:latest`;
 no image rebuild or macOS Python installation is needed.
 
-Both demos write to the same top-level output directory, independently of the
+All demos write to the same top-level output directory, independently of the
 shell's current directory:
 
 ```text
 2026_organoidController/
 ├── cartpole_demo/
 ├── cartpole2x_demo/
+├── linefollower_demo/
 └── videos/              # local recordings, CSV traces, and previews; not pushed
 ```
 
-Only the two demo directories are tracked. `/videos/` and `.DS_Store` are
+Only demo source directories are tracked. `/videos/` and `.DS_Store` are
 excluded locally through `.git/info/exclude`. To apply the same exclusions in
 another clone, run:
 
