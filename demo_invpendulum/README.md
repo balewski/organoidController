@@ -174,11 +174,23 @@ current-based limits. Geometry has no housing collisions or mechanical stops.
 
 ## Output and checks
 
-The 800×1080 MP4 contains the plant, a live time/input/current display, and four
-plots: true/measured angle, true/smoothed velocity, commanded/applied current,
-and delay. Orange event markers identify noise onset and delay changes.
+The 1080×1080 MP4 shows the pendulum between two plots.
+
+- **Phase space (left)** shows true angle in degrees on X and true angular
+  velocity in degrees per second on Y. The vertical scale follows the simulated
+  velocity independently of noise in the controller's velocity estimate.
+- **Trajectory (right)** pairs measured input angle in degrees on X with
+  applied motor current in amperes on Y at the same simulation time.
+
+In both plots, gold marks the newest sample, green traces the last second,
+and the muted line shows earlier motion. Both angle scales expand with the
+angle time series during a fall.
+
+The four time series below the plant show true/measured angle, true/smoothed
+velocity, commanded/applied current, and delay. Orange event markers identify
+noise onset and delay changes.
 Time tick positions and labels use whole seconds in both demos.
-Every plot uses a fixed time range from zero to the actual episode end throughout
+Each time series uses a fixed range from zero to the actual episode end throughout
 the video. A physics-only pass determines that endpoint before recording; the
 plant, filter history, noise RNG, and action RNG are then reset with the same
 seed. This fixes the display scale without supplying future measurements to
@@ -223,7 +235,7 @@ startup/eviction, reset, and continued capped actuation from ±30° to ±80°.
 Both ±15° noiseless, zero-delay recovery checks with smoothing disabled end
 within 0.04° of upright after 20 s.
 
-All 15 tests and Gymnasium's API check passed. The default seed-7 quadratic
+The default seed-7 quadratic
 run first crosses ±30° at **15.046 s**, then stops at **15.444 s**, at a true
 angle of **+80.1072°**. It traces 0.398 s after control loss and keeps current
 within **±0.664552 A**. All 310 video frames decoded successfully, including

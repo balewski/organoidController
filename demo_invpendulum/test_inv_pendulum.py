@@ -309,7 +309,51 @@ class MotorPendulumTests(unittest.TestCase):
             np.testing.assert_allclose(base.data.site('limit_plus').xpos, guide)
             self.assertEqual(env.samples[-1][4], info['applied_current'])
             self.assertEqual(env.samples[-1][6], info['input_angle_deg'])
-            self.assertEqual(env.render().shape, (1080, 800, 3))
+            self.assertEqual(env.render().shape, (1080, 1080, 3))
+        finally:
+            env.close()
+
+    def test_trajectory_tracks_applied_current_and_resets(self):
+        env = PlotDashboard(MotorPendulumEnv(delay_schedule=((0., .05),)), duration=1)
+
+        def marker(frame):
+            # Exclude the legend and bottom time series.
+            y, x = np.where(np.all(frame[200:430, -275:] == (255, 195, 75), axis=2))
+            self.assertGreater(len(x), 0)
+            return x.mean(), y.mean()
+
+        try:
+            env.reset(seed=7)
+            initial = env.render()
+            x0, y0 = marker(initial)
+            env.step([-env.unwrapped.torque_limit])
+            x1, y1 = marker(env.render())
+            self.assertGreater(x1, x0)  # Positive angle has increased under gravity.
+            self.assertAlmostEqual(y1, y0)  # Command is still delayed.
+            env.step([0.])
+            frame = env.render()
+            self.assertGreater(marker(frame)[1], y0)  # Negative current plots below zero.
+            self.assertTrue(np.any(np.all(frame[200:430, -275:] == (65, 215, 180), axis=2)))
+            env.reset(seed=7)
+            np.testing.assert_array_equal(env.render()[200:430, -275:], initial[200:430, -275:])
+        finally:
+            env.close()
+
+    def test_phase_space_tracks_true_state_despite_encoder_noise(self):
+        env = PlotDashboard(MotorPendulumEnv(noise_start=0.), duration=1)
+        try:
+            env.reset(seed=7)
+            initial = env.render()[148:501, :276]
+            _, _, _, _, info = env.step([0.])
+            frame = env.render()
+            ys, xs = np.where(np.all(frame[200:430, :276] == (255, 195, 75), axis=2))
+            # First free step stays within the initial +/-16 deg, +/-30 deg/s axes.
+            self.assertAlmostEqual(xs.mean(), 163 + 94 * info['angle_deg'] / 16, delta=1)
+            self.assertAlmostEqual(ys.mean() + 200, 316 - 94 * np.rad2deg(info['angular_velocity']) / 30,
+                                   delta=1)
+            self.assertTrue(np.any(np.all(frame[200:430, :276] == (65, 215, 180), axis=2)))
+            env.reset(seed=7)
+            np.testing.assert_array_equal(env.render()[148:501, :276], initial)
         finally:
             env.close()
 

@@ -37,6 +37,15 @@ def parse_args():
     return args
 
 
+def measure_plot_duration(env, controller, seed, options):
+    """Measure one lap without rendering, or the shorter run if it ends early."""
+    observation, _ = env.reset(seed=seed, options=options)
+    while True:
+        observation, _, terminated, truncated, info = env.step(controller(observation))
+        if info['laps'] >= 1 or terminated or truncated:
+            return info['elapsed_time']
+
+
 def main():
     args = parse_args()
     controller = SensorPController(args.base_speed, args.kp, args.target)
@@ -56,14 +65,17 @@ def main():
                 'right_torque_Nm': info['motor_torques'][1], 'x_m': info['robot_xy'][0],
                 'y_m': info['robot_xy'][1], 'cross_track_error_m': info['cross_track_error'], 'laps': info['laps']}
 
+    options = {'start_index': args.start_index, 'lateral_offset': args.lateral_offset,
+               'heading_offset': np.deg2rad(args.heading_offset)}
     try:
         if args.record:
-            env = PlotDashboard(env, duration=args.duration)
+            # The P controller has no state. Reset the plant and noise seed below.
+            plot_duration = measure_plot_duration(env, controller, args.seed, options)
+            print(f'Plot time window: {plot_duration:g} s')
+            env = PlotDashboard(env, duration=plot_duration)
             env = ExactFrameRecordVideo(env, str(output_dir), episode_trigger=lambda episode: True,
                                         name_prefix=prefix)
-        observation, info = env.reset(seed=args.seed, options={
-            'start_index': args.start_index, 'lateral_offset': args.lateral_offset,
-            'heading_offset': np.deg2rad(args.heading_offset)})
+        observation, info = env.reset(seed=args.seed, options=options)
         rows.append(row(observation, info))
         print(f'P controller: base={args.base_speed:g} rad/s, kp={args.kp:g}; '
               f'control interval={env.unwrapped.dt:g} s')

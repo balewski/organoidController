@@ -161,7 +161,16 @@ class CartPoleTests(unittest.TestCase):
             env.reset(seed=7)
             _,_,_,_,info=env.step([1000])
             self.assertEqual(env.samples[-1][4],info['applied_force'])
-            self.assertEqual(env.render().shape,(1200,800,3))
+            frame = env.render()
+            self.assertEqual(frame.shape,(1376,880,3))
+            # The left marker uses the true state, not the controller's estimate.
+            y, x = np.where(np.all(frame[:285, :276] == (255, 195, 75), axis=2))
+            rate = np.rad2deg(info['angular_velocity'])
+            bound = max(30, 10 * np.ceil(abs(rate) / 10))
+            self.assertAlmostEqual(x.mean(), 163 + 94 * info['angle_deg'] / 16, delta=1)
+            self.assertAlmostEqual(y.mean(), 180 - 94 * rate / bound, delta=1)
+            # Input angle is positive and force saturated on the right plot.
+            self.assertTrue(np.any(np.all(frame[80:92, 439:552] == (255, 195, 75), axis=2)))
             env.reset(seed=7);self.assertEqual(len(env.samples),1)
         finally:env.close()
 

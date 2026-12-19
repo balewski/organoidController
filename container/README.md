@@ -118,7 +118,7 @@ rl-py container/render_preview.py
 
 The script selects the newest matching default-controller recording and its
 CSV, locates the sample closest to half the simulated duration, and extracts
-the top 600 pixels (plant view, inset where present, and clock). It writes one
+the plant, clock and 2D plots above the time series. It writes one
 `assets/plant.png` per demo. Use `--demo demo_cartpole` to update just one,
 or add `--video /work/videos/your-recording.mp4` to select a specific run.
 Record with the default settings to reproduce the documentation examples.
@@ -126,8 +126,8 @@ Record with the default settings to reproduce the documentation examples.
 The repository's `.gitignore` excludes the shared `videos/` directory in
 every clone. Only the four selected static PNGs are committed to GitHub.
 
-Verified with `rl-mujoco:1.0.0` on ARM64: all 44 demo tests passed, and all four
+Verified with `rl-mujoco:1.0.0` on ARM64: all 48 demo tests passed, and all four
 default runs produced MP4s that decoded completely. Their simulated durations
-were 14.402 s (cart-pole), 5.850 s (double pendulum), 38.450 s (line follower),
+were 14.402 s (cart-pole), 5.850 s (double pendulum), 38.250 s (line follower),
 and 15.444 s (motor pendulum). Each demo README contains exactly one midpoint
 plant image from those runs.

@@ -6,6 +6,8 @@ import gymnasium as gym
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from trajectory import draw_trajectory
+
 
 class PlotDashboard(gym.Wrapper):
     def __init__(self, env, duration):
@@ -45,37 +47,49 @@ class PlotDashboard(gym.Wrapper):
 
     def render(self):
         frame = self.env.render()
-        height, width = frame.shape[:2]
+        # Trim the empty space above and below the rail without changing its scale.
+        plant = Image.fromarray(frame).crop((0, 100, frame.shape[1], frame.shape[0] - 100))
+        width, height = 880, 376 + plant.height
         canvas = Image.new('RGB', (width, height + 600), (17, 23, 33))
-        canvas.paste(Image.fromarray(frame), (0, 0))
+        canvas.paste('black', (0, 0, width, height))
+        canvas.paste(plant, ((width - plant.width) // 2, 376))
         draw = ImageDraw.Draw(canvas)
-        draw.text((16, 14), 'TALL CART-POLE', font=self.title_font, fill=(230, 235, 245))
-        draw.text((16, 44), f'Force cap: +/-{self.force_limit:g} N  |  Guides: +/-{self.limit:g} deg',
+        draw.rounded_rectangle((564, 12, width - 12, 364), radius=7, fill=(17, 23, 33))
+        draw.text((580, 24), 'TALL CART-POLE', font=self.title_font, fill=(230, 235, 245))
+        draw.text((580, 228), f'Limit: +/-{self.force_limit:g} N  |  Guides: +/-{self.limit:g} deg',
                   font=self.font, fill=(240, 165, 110))
-        draw.text((16, 68), f"Delay: {1000 * self.info['response_delay']:.0f} ms  |  Angle noise: +/-{self.info['noise_amplitude_deg']:g} deg",
+        draw.text((580, 255), f"Delay: {1000 * self.info['response_delay']:.0f} ms  |  Noise: +/-{self.info['noise_amplitude_deg']:g} deg",
                   font=self.font, fill=(170, 210, 245))
         if self.terminated:
-            label = f'STOP: TRUE ANGLE EXCEEDED +/-{self.stop_limit:g} DEG'
-            draw.text((16, 92), label, font=self.font, fill=(255, 110, 90))
+            label = f'STOP: angle exceeded +/-{self.stop_limit:g} deg'
+            draw.text((580, 305), label, font=self.font, fill=(255, 110, 90))
         elif self.info.get('control_lost'):
-            draw.text((16, 92), f"CONTROL LOST AT {self.info['control_loss_time']:.3f} s; TRACING FALL",
+            draw.text((580, 305), f"Control lost at {self.info['control_loss_time']:.3f} s\nTracing fall",
                       font=self.font, fill=(255, 170, 90))
         elapsed = self.samples[-1][0]
-        draw.rounded_rectangle((width - 275, 12, width - 12, 179), radius=7, fill=(17, 23, 33))
-        draw.text((width - 259, 21), f't = {elapsed:6.3f} s', font=self.title_font, fill='white')
+        draw.text((580, 60), f't = {elapsed:6.3f} s', font=self.title_font, fill='white')
         for index, label in enumerate([
                 f"Input angle: {self.info['input_angle_deg']:+.2f} deg",
                 f"Derived velocity: {self.info['input_velocity_deg_s']:+.1f} deg/s",
                 f"Applied force: {self.info['applied_force']:+.2f} N",
                 f"Cart position: {self.info['cart_position']:+.3f} m",
                 f"Rail-end margin: {self.info['rail_margin']:.2f} m"]):
-            draw.text((width - 259, 55 + index * 23), label, font=self.font, fill=(225, 233, 245))
+            draw.text((580, 100 + index * 23), label, font=self.font, fill=(225, 233, 245))
         data = np.asarray(self.samples)
         velocity_extent = max(30., 30 * np.ceil(np.nanmax(np.abs(data[:, [2, 7]])) / 30))
         # Duration is fixed before recording; only the visible trace grows.
         horizon = self.duration
         angle_peak = float(np.nanmax(np.abs(data[:, [1, 6]])))
         angle_extent = 16. if angle_peak <= 16. else float(np.ceil(1.15 * angle_peak))
+        phase_speed = max(30., 10 * np.ceil(np.nanmax(np.abs(data[:, 2])) / 10))
+        draw_trajectory(draw, self.font, self.title_font, (12, 12),
+                        data[:, 0], data[:, 1], data[:, 2], title='Phase space',
+                        x_label='True angle [deg]', y_label='Angular velocity [deg/s]',
+                        x_limit=angle_extent, y_limit=phase_speed)
+        draw_trajectory(draw, self.font, self.title_font, (288, 12),
+                        data[:, 0], data[:, 6], data[:, 4],
+                        x_label='Input angle [deg]', y_label='Applied cart force [N]',
+                        x_limit=angle_extent, y_limit=self.force_limit)
         delay_extent = max(100., 50 * np.ceil(np.max(data[:, 5]) / 50))
         panels = [
             ('Angle [deg]   green: true   gray: input   dashed: +/-15 deg', -angle_extent, angle_extent,

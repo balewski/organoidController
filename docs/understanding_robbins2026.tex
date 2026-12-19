@@ -1,0 +1,517 @@
+% From the repository root, run docs/buildTex.sh 1.
+% The build script flattens journal pages when Ghostscript is available.
+\pdfminorversion=7
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.88in,top=.93in,bottom=.88in,headheight=23pt,headsep=16pt,footskip=29pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage{amsmath,newtxmath}
+\usepackage{sourcesanspro}
+\usepackage{microtype,graphicx,booktabs,array,tabularx,fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[colorlinks=true]{hyperref}
+\definecolor{ink}{HTML}{162F46}
+\definecolor{muted}{HTML}{486177}
+\definecolor{sensor}{HTML}{006DAB}
+\definecolor{motor}{HTML}{007361}
+\definecolor{train}{HTML}{A34A0C}
+\definecolor{rulegray}{HTML}{C8D7DE}
+\hypersetup{pdftitle={Understanding Robbins et al. (2026) - Cart-pole control by cortical organoids},
+ pdfsubject={Control and reinforcement learning in Robbins et al., Cell Reports 45 (2026)},
+ urlcolor=sensor,linkcolor=motor}
+\newcommand{\paperfile}{../papers/1-s2.0-S2211124726000628-main.pdf}
+\newcommand{\paper}{\href{https://doi.org/10.1016/j.celrep.2026.116984}{Robbins et al.\ (2026)}}
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\DeclareMathOperator{\clip}{clip}
+\newcommand{\ang}[1]{\ensuremath{#1^{\circ}}}
+\newcommand{\chapterline}[3]{\ifnum#1>1\clearpage\fi
+ \setcounter{section}{#1}\setcounter{subsection}{0}%
+ \pdfbookmark[1]{#1. #2}{page#1}{\sffamily\small\bfseries\color{motor}\ifnum#1<10 0\fi#1\quad / \quad #3\par}
+ \vspace{2pt}{\sffamily\bfseries\fontsize{23}{26}\selectfont #2\par}\vspace{3pt}}
+\newcommand{\topic}[1]{\par\addvspace{7pt}\refstepcounter{subsection}%
+ \pdfbookmark[2]{\thesubsection\space #1}{topic\thesubsection}%
+ {\sffamily\bfseries\large\color{motor}\thesubsection\enspace\color{ink}#1\par}\nobreak\vspace{-2pt}}
+% Number report illustrations independently of original article panel identifiers.
+\newcommand{\numberedcaption}[3]{\par\nobreak\refstepcounter{#1}%
+ {\small\sffamily\color{muted}\textbf{\color{motor}#2~\csname the#1\endcsname.}\enspace #3\par}}
+\newcommand{\legendtext}[1]{\numberedcaption{figure}{Figure}{#1}}
+\newcommand{\tabletext}[1]{\numberedcaption{table}{Table}{#1}}
+\renewcommand{\arraystretch}{1.18}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\source}[1]{\par\vfill\noindent{\color{rulegray}\rule{\linewidth}{0.5pt}}\par
+ \vspace{-3pt}{\footnotesize\sffamily\color{muted}#1\par}}
+\newcommand{\centerfig}[1]{\par\smallskip\noindent\makebox[\linewidth]{#1}\par}
+\newcommand{\panel}[4]{\centerfig{%
+ \IfFileExists{tmp/robbins-page-#1.png}{%
+   \includegraphics[trim={#2},clip,width=#3\linewidth]{tmp/robbins-page-#1.png}}{%
+   \includegraphics[page=#1,trim={#2},clip,width=#3\linewidth]{\paperfile}}}
+ \legendtext{#4}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\setlength{\jot}{4pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries\color{ink}CORTICAL ORGANOIDS\quad / \quad CART-POLE CONTROL}
+\fancyhead[R]{\sffamily\small\color{muted}Robbins et al.\quad 2026}
+\fancyfoot[L]{\sffamily\footnotesize\color{muted}RESEARCH NOTES\qquad Cell Reports \textbf{45}, 116984}
+\fancyfoot[R]{\sffamily\bfseries\color{ink}\thepage}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height 0.5pt\hfill}}
+\tikzset{flow/.style={-{Stealth[length=2.2mm]},line width=.95pt,draw=ink},
+ box/.style={draw=#1,fill=#1!5,rounded corners=3pt,line width=.8pt,align=center,
+  text width=3.45cm,minimum height=1.20cm,font=\sffamily\small},
+ lab/.style={font=\sffamily\small,align=center,inner sep=2pt}}
+\tikzset{
+  site/.style={circle,fill=#1,text=white,minimum size=9mm,inner sep=0pt,
+    font=\sffamily\bfseries},
+  labeltext/.style={font=\sffamily\small,align=center,text=ink},
+  interface/.style={labeltext,draw=#1,fill=#1!5,rounded corners=3pt,
+    minimum height=12mm,text width=27mm}
+}
+\begin{document}
+\color{ink}
+\chapterline{1}{How an organoid balanced a cart-pole}{EXECUTIVE SUMMARY}
+
+\paper\ connected mouse cortical organoids to a simulated cart-pole.
+\textbf{The organoid controlled the cart. A reinforcement learning (RL) algorithm
+chose where to stimulate between attempts.}
+
+\panel{4}{86 524 92 98}{.73}{\textbf{Experimental sequence.} The team recorded spontaneous activity,
+tested responses to stimulation and assigned electrode roles before training. (Robbins et al., Fig.~1A.)}
+
+\topic{How did the authors choose the electrodes?}
+The authors tested candidate sites one at a time. They chose two sensory inputs (S)
+and two motor outputs (M) for strong responses within each pair and little
+cross-activation. Spontaneous activity guided the selection of a separate pool of
+training inputs (T). Figure~\ref{fig:sites} shows the three roles.
+
+\topic{How did they choose a training pattern?}
+The RL reward was the time the pole stayed balanced. When the average over five
+episodes fell below the average over twenty, the computer stimulated two T sites
+in sequence, repeating the pair at 10 Hz for 300 ms. It used later episode durations
+to update pair values, making successful pairs more likely to be selected again
+(Figure~\ref{fig:loops}).
+
+\topic{How did spikes carry angle and force?}
+Two stimulation rates encoded the pole angle. Reversing the tilt swapped the rates.
+The difference between two smoothed motor spike counts determined the direction and
+magnitude of the cart force. Both conversion rules stayed fixed during training.
+
+\topic{How did they handle bursts?}
+They excluded network-wide bursts from the later response counts used to map
+connectivity and rejected sensory sites that often triggered bursts. The paper
+describes no separate burst filter during balancing.
+
+\topic{How did trained organoids compare with random control?}
+Simulated random controllers set the 20.5 s proficiency threshold. The share of cycles
+that cleared it was \textbf{23.1\% with adaptive training versus 4.5\% with random
+stimulation}, a 5.1-fold difference. In both groups an organoid drove the cart.
+The paper gives no corresponding ratio for time balanced against a random controller.
+
+\source{Full paper \quad Ash Robbins et al.,
+\href{https://doi.org/10.1016/j.celrep.2026.116984}{\emph{Goal-directed learning in cortical organoids}},
+\emph{Cell Reports} \textbf{45}, 116984 (2026).\\
+Figure numbers in the text refer to this report. Source attributions use the article's numbering.}
+
+\chapterline{2}{How the authors chose electrodes}{NEURAL INTERFACE}
+
+\topic{Rank sites by spontaneous activity}
+The authors recorded up to 1,024 channels at 20 kHz each. After removing duplicate
+spike footprints, they ranked sites by spontaneous firing rate $r$ and mean spike
+amplitude $\mu_{\rm amp}$ to select up to 32 candidates. Here $\ell=\ln(1+r)$ and the extrema span all sites.
+\begin{align}
+ \eta &= (1+\widehat r)\bigl(1+0.1\,|\mu_{\rm amp}|\bigr), \\
+ \widehat r &= (\ell-\ell_{\min})/(\ell_{\max}-\ell_{\min}).
+\end{align}
+
+\topic{Which sensory sites drove distinct outputs?}
+The team stimulated each candidate $i$ separately with $K=50$ pulses at 2 Hz. After
+artifact removal, they counted spikes above $3\sigma$ at each recording site $j$ after pulse $k$.
+\begin{align}
+ R_{kij}[a,b]&=\#\{\text{spikes at}j\text{ in}[a,b]\text{ after stimulus}(k,i)\},
+   \quad R[a,b]\in\mathbb N_0^{K\times n_{\rm stim}\times n_{\rm ch}}, \\
+ C_1(i,j)&=\frac{1}{K}\sum_{k=1}^{K}\mathbf 1\{R_{kij}[0,10\unit{ms}]>0\},\\
+ C_m(i,j)&=\frac{1}{K}\sum_{k=1}^{K}R_{kij}[10\unit{ms},200\unit{ms}].
+\end{align}
+The authors favored strong S1 to M1 and S2 to M2 responses with little cross-activation.
+When the early response probability $C_1$ yielded few suitable pairs, they used the
+later mean count $C_m$, excluding bursts (see \hyperlink{burst-handling}{Section~8}).
+
+\centerfig{\begin{tikzpicture}[y=.83cm,x=.96cm,
+  neuron/.style={circle,fill=white,draw=muted,line width=1.2pt,minimum size=5mm,inner sep=0pt},
+  weak/.style={Stealth-Stealth,draw=muted,densely dashed,line width=.8pt},
+  pulse/.style={-Stealth,draw=train,densely dashed,line width=1pt}]
+% Closed loop around the neural interface.
+\node[interface=ink] (plant) at (0,4.2) {\textbf{Cart-pole}\\Update angle};
+\node[interface=sensor] (enc) at (-6.1,4.2) {\textbf{Encoder}\\Angle to pulses};
+\node[interface=motor] (dec) at (6.1,4.2) {\textbf{Decoder}\\Spikes to force};
+\draw[flow,motor] (dec) -- node[labeltext,above] {Force $F$} (plant);
+\draw[flow,sensor] (plant) -- node[labeltext,above] {Angle $\theta$} (enc);
+\filldraw[fill=muted!4,draw=rulegray,rounded corners=11pt]
+   (-4.45,-2.47) rectangle (4.45,2.95);
+\node[labeltext,font=\sffamily\bfseries] at (0,2.53) {Cortical organoid -- hypothetical wiring};
+\foreach \i/\y in {1/1.64,2/-.43}{
+  \node[site=sensor] (s\i) at (-3.7,\y) {S\i};
+  \node[site=motor] (m\i) at (3.7,\y) {M\i};
+  \draw[flow,ink] (s\i) -- (m\i);
+  \node[neuron] (left\i) at (-2.25,\y) {};
+  \node[neuron] (right\i) at (2.25,\y) {};
+}
+\draw[weak] (left1) -- (left2);
+\draw[weak] (right1) -- (right2);
+\node[site=train] (t1) at (-1.35,.605) {T1};
+\node[site=train,fill=white,draw=train,text=train] (t2) at (-.2,.605) {T2};
+\node[text=train] at (.58,.605) {$\cdots$};
+\node[site=train] (tn) at (1.35,.605) {Tn};
+\draw[pulse] (t1) -- (left1);
+\draw[pulse] (t1) -- (left2);
+\draw[pulse] (tn) -- (right1);
+\draw[pulse] (tn) -- (right2);
+\draw[rulegray] (-4.2,-1.16)--(4.2,-1.16);
+\node[neuron] at (-3.88,-1.79) {};
+\node[labeltext,anchor=west] at (-3.56,-1.79) {Intermediate neurons};
+\draw[weak] (.32,-1.79)--(1.18,-1.79);
+\node[labeltext,anchor=west] at (1.23,-1.79) {Weak coupling};
+\draw[pulse] (-4.01,-2.92)--(-3.06,-2.92);
+\node[labeltext,anchor=west,text=train] at (-3.01,-2.92) {Training pulses from T1 and Tn in this example};
+\draw[flow,sensor] (enc.south) -- (-6.1,1.64) -- node[labeltext,above] {$f_1$} (s1);
+\draw[flow,sensor] (-6.1,1.64) |- node[labeltext,pos=.76,above] {$f_2$} (s2);
+\draw[flow,motor] (m1) -- node[labeltext,above] {$c_1$} (6.1,1.64) -- (dec);
+\draw[flow,motor] (m2) -- node[labeltext,above] {$c_2$} (6.1,-.43) -- (6.1,1.64);
+\node[labeltext,text=sensor] at (-6.1,-1.22) {\textbf{Sensory sites}\\Pulse rates};
+\node[labeltext,text=motor] at (6.1,-1.22) {\textbf{Motor sites}\\Spike counts};
+\end{tikzpicture}}
+\legendtext{\textbf{Electrode roles.} The intermediate neurons, weak links and pulse targets are hypothetical.
+The observed responses do not establish two separate subnetworks.}\label{fig:sites}
+
+\topic{Select a separate pool of training inputs}
+The authors selected T sites using $\eta$, independently of measured connectivity.
+The score measures each site's activity without assessing co-firing with M1 or M2.
+
+\source{Source \quad \paper, Results, PDF p.~4 and STAR Methods, PDF pp.~19--21, Eqs.~(1)--(5).
+The Methods use 10 ms for early responses. The article's Fig.~3 caption specifies 18 ms.}
+
+\chapterline{3}{How the two feedback loops worked}{CONTROL AND TRAINING}
+
+\centerfig{\begin{tikzpicture}
+\node[box=sensor] (enc) at (0,0) {\textbf{Angle encoder}\\S1 and S2};
+\node[box=motor] (org) at (5.2,0) {\textbf{Cortical organoid}\\Neural activity};
+\node[box=ink] (dec) at (10.4,0) {\textbf{Motor decoder}\\M1 and M2};
+\node[box=ink] (plant) at (5.2,-2) {\textbf{Virtual cart-pole}\\One dynamics step};
+\draw[flow,sensor] (enc) -- node[lab,above] {$f_1,f_2$} (org);
+\draw[flow,motor] (org) -- node[lab,above] {$c_1,c_2$} (dec);
+\draw[flow] (dec) |- node[lab,pos=.73,above] {Force $F$} (plant);
+\draw[flow,sensor] (plant) -| node[lab,pos=.26,above] {Angle $\theta$} (enc);
+\node[box=train] (score) at (5.2,-4.07) {\textbf{Episode score}\\Time balanced};
+\node[box=train] (policy) at (0,-4.07) {\textbf{Adaptive selector}\\Sample one T pair};
+\draw[flow,train] (plant) -- node[lab,right] {After a fall} (score);
+\draw[flow,train] (score) -- node[lab,above] {$R_t$} (policy);
+\draw[flow,train,dashed] (policy.north) -- (0,-2.97) -- (-2.25,-2.97) -- (-2.25,1.30)
+ -- node[lab,above] {Conditional pulses to the selected training sites} (5.2,1.30) -- (org.north);
+\node[lab,anchor=west,text width=3.6cm,align=left,text=train] at (8.15,-4.07)
+ {Compare the last 5 and 20 episodes to decide whether to stimulate.};
+\end{tikzpicture}}
+\legendtext{\textbf{Two timescales.} The upper loop updated the cart at each step. The lower loop used
+the completed episode's duration $R_t$ to evaluate earlier stimulation. Training pulses occurred only between attempts.}\label{fig:loops}
+
+\topic{Encode the tilt at S1 and S2}
+The organoid received only the pole angle $\theta$. Each episode started with small random
+perturbations and ended when $|\theta|$ exceeded $\ang{16}$. The cart had no horizontal
+position limit. The encoder used a fixed scale $a$ and offset $b$.
+\begin{equation}
+ f_1=a(b-\sin\theta)^2,\qquad f_2=a(b+\sin\theta)^2.
+\end{equation}
+
+\topic{Separate direction from magnitude}
+Expanding Eq.~(6) and using $\sin\theta=2\sin(\theta/2)\cos(\theta/2)$ gives
+\begin{align*}
+ f_1-f_2 &= -4ab\sin\theta,\\
+ f_1+f_2 &= 2ab^2+8a\cos^2(\theta/2)\bigl[1-\cos^2(\theta/2)\bigr].
+\end{align*}
+Near vertical, with $\theta$ in radians, the leading terms are
+\[
+ \boxed{f_1-f_2 = -4ab\,\theta + O(\theta^3)}
+ \qquad
+ \boxed{f_1+f_2 = 2ab^2+2a\,\theta^2 + O(\theta^4)}.
+\]
+The difference is linear to first order and reverses sign with the tilt. The sum rises
+quadratically above its upright value $2ab^2$ and is equal for opposite tilts.
+
+\topic{Decode the force from M1 and M2}
+The computer counted spikes in 200 or 300 ms windows. It exponentially smoothed
+each count $c_{j,k}$ at motor site $j$ in window $k$. Taking M2 as positive gives
+\begin{equation}
+ r_{j,k}=0.2\,r_{j,k-1}+0.8\,c_{j,k},\qquad
+ F_k=(10\unit{N})\,\clip(r_{2,k}-r_{1,k},-1,1).
+\end{equation}
+Both conversion rules stayed fixed. Training changed which sites received feedback
+between episodes, as described in Sections~5 and~6.
+
+\source{Source \quad \paper, Fig.~1B and STAR Methods, PDF pp.~20--21. Section~3.2 derives the half-angle
+identity and expansion from Eq.~(6). The paper gives the smoothing rule in Eq.~(7) and describes the force in words.}
+
+\chapterline{4}{What stimulation followed a fall?}{TRAINING CONDITIONS}
+
+\topic{Testing the configuration and choosing training pairs}
+The authors tested the sensory and motor sites for one cycle. If the 90th percentile
+of episode duration was at most 10 s, they chose another configuration.
+
+The number of training sites varied. The Results report 5--12 training units and the
+STAR Methods report a pool of 8--15 training electrodes. The adaptive algorithm formed
+candidate pairs from the pool available in each experiment.
+
+\topic{Three conditions for feedback between episodes}
+The sensory and motor channels operated during balancing in all three conditions.
+When a training period began, the system suspended sensory pulses and delivered only the
+training pattern. Each cycle used one condition.
+
+\begin{tabularx}{\linewidth}{@{}lYp{.24\linewidth}@{}}
+\toprule
+\textbf{Condition} & \textbf{Selection of sites for one pattern} & \textbf{Delivery}\\\midrule
+Null & No training sites stimulated. & No training pulses.\\
+Random & Draw five distinct sites without replacement and stimulate them in random order. &
+10 Hz for 200 ms.\\
+Adaptive & Sample one pair according to the current values of the candidate pairs. &
+10 Hz for 300 ms.\\
+\bottomrule
+\end{tabularx}
+\tabletext{Training conditions and durations from the STAR Methods, \emph{Training signal paradigms}.
+The repetition rate applies to the complete pattern.}
+
+\topic{What repeated at 10 Hz?}
+The authors used charge-balanced biphasic square pulses, positive phase first, with
+$400\unit{\mu V}$ peak to peak and $200\unit{\mu s}$ per phase. Each adaptive repetition stimulated the two
+members of the selected pair in sequence.
+
+\centerfig{\begin{tikzpicture}[x=.045cm,y=1cm]
+\foreach \t in {0,100,200}{
+ \draw[train,very thick] (\t,0)--(\t,.7);
+ \node[lab,anchor=west,text=train] at (\t+3,.38) {Same pair};
+ \draw[muted] (\t,0)--(\t,-.12) node[lab,below] {\t};
+}
+\draw[muted] (0,0)--(300,0)--(300,-.12) node[lab,below] {300 ms};
+\draw[<->,>=Stealth,muted] (0,.94)--node[lab,fill=white] {100 ms} (100,.94);
+\end{tikzpicture}}
+\legendtext{\textbf{Adaptive training period.} Each mark denotes the start of a complete
+two-site pattern. The article gives two different intervals between the individual pulses
+within a pattern. Figure~4A of the article and the waveform description give 10 ms.
+The training protocol in the Methods gives 5 ms.}
+
+\topic{Why did the patterns differ?}
+The authors used random sequences of five sites to reproduce conditions from earlier
+studies. They chose pairs for adaptive training to reduce the number of possible patterns
+and to test whether a simpler stimulus could modify performance.
+
+\topic{Planning our repeat experiment}
+Roy would prepare the organoids in the lab. Running the experiment from home would
+require remote access to the recording and stimulation system. Two settings need
+verification before a repeat experiment. The within-pair interval differs across sections
+of the paper. At vertical, the printed Eq.~(6) gives $7(0.15)^2=0.1575$ Hz per site,
+while the text reports about $1.1$ Hz.
+
+\source{Source \quad \paper, Results, PDF pp.~4 and 7, Fig.~4A--B and STAR Methods,
+PDF pp.~19--22, including \emph{Neural configuration selection} and \emph{Training signal paradigms}.}
+
+\chapterline{5}{How one episode informed the next}{AFTER EACH FALL}
+
+\textbf{The reward for the RL algorithm was the time the pole stayed balanced.}
+The computer used this number to update the values of training pairs. The organoid
+received a separate electrical stimulus when the performance criterion called for it.
+The algorithm learned which sites to stimulate while the pulse timing stayed fixed.
+
+\topic{Score the episode and update the pair values}
+A fall ended episode $t$. Its duration $R_t$ measured how long the organoid kept the pole
+within the allowed angle. In the adaptive condition, the algorithm updated each pair's
+value at the end of the episode. A decaying record of earlier selections determined how
+much credit each pair received for $R_t$.
+
+\topic{Decide whether to stimulate}
+The authors compared the mean duration of the last five episodes with the mean of the
+last twenty. They used these averages to reduce the influence of a single poor attempt.
+When the short-term mean exceeded the longer-term mean, the system skipped training.
+When it fell below the longer-term mean, the system delivered feedback in the random
+and adaptive conditions.
+
+\centerfig{\begin{tikzpicture}
+\node[box=ink,text width=4.0cm] (end) at (0,0) {\textbf{Episode $t$ ends}\\Measure duration $R_t$};
+\node[box=train,text width=4.1cm] (learn) at (5.3,0) {\textbf{Update pair values}\\Credit earlier selections};
+\node[box=ink,text width=4.1cm] (test) at (10.6,0) {\textbf{Compare means}\\5 versus 20 episodes};
+\draw[flow] (end)--(learn);
+\draw[flow] (learn)--(test);
+\node[box=train,text width=4.4cm] (choose) at (5.3,-2.1) {\textbf{Sample one pair}\\Deliver its pulse pattern};
+\node[box=motor,text width=4cm] (next) at (0,-2.1) {\textbf{Episode $t+1$}\\Resume balancing};
+\draw[flow,train] (test.south) |- node[lab,pos=.27,right,text=train] {Training\\due} (choose.east);
+\draw[flow,train] (choose)--(next);
+\draw[flow,motor] (test.east) -- ++(.45,0) |- (10.6,-3.55) -| (next.south);
+\node[lab,text=motor,fill=white] at (5.3,-3.55) {Skip stimulation when performance improves};
+\end{tikzpicture}}
+\legendtext{\textbf{Between episodes in adaptive training.} The current score updates the
+values associated with past stimulation. The next balancing attempt follows either a
+training pattern or a decision to skip stimulation.}
+
+\topic{If training is due, draw one pair}
+The Methods illustrate the candidate pool with training sites A through E. It includes
+$(A,B)$, $(A,C)$, $(A,D)$ and other pairs through $(D,E)$. The computer assigned a
+selection probability to each pair and drew one pattern for that training period.
+
+\textbf{The probabilities changed after each episode.} A pair could be selected again
+before all others had been tried. The published rule requires no complete sweep of the
+pool and keeps pairs with lower positive values in the draw.
+
+\topic{What counted as a training cycle?}
+A cycle was a sequence of episodes under one feedback condition, typically lasting
+15 minutes, followed by a 45-minute rest. The authors ended any episode still in
+progress at the cycle boundary. Pair selection took place
+within the cycle, whenever the adaptive training criterion was met.
+
+\source{Source \quad \paper, Results, PDF p.~5, Figs.~4C and 5C--D and STAR Methods, PDF pp.~21--22.
+For equal means the descriptions differ. The Results say the short mean did not exceed the long mean.
+The Methods specify that it was below the long mean.}
+
+\chapterline{6}{How the algorithm chose a training pair}{REINFORCEMENT LEARNING}
+
+The authors formed a pool of all possible pairs of training sites. Each pair $i$ had
+two numbers associated with it. Its \textbf{value} $V_i$ determined how likely it was to
+be selected. Its \textbf{eligibility trace} $E_i$ recorded how recently it had been used.
+
+\topic{How did a later episode affect earlier selections?}
+At the end of episode $t$, the learning rule compared the time balanced $R_t$ with
+each pair's current value. The authors used a learning rate $\alpha=0.3$ and a trace decay
+factor $\gamma=0.3$. They tuned both parameters by hand.
+\begin{align}
+ V_{i,t+1}&=V_{i,t}+\alpha\,(R_t-V_{i,t})E_{i,t},\\
+ E_{i,t}&=\gamma E_{i,t-1}+
+ \begin{cases}
+ 1 & \text{for the selected pattern},\\
+ 0 & \text{for all other patterns}.
+ \end{cases}
+\end{align}
+Each selection added one to that pair's trace. Older selections retained less weight
+with each episode. This allowed the same episode to affect the values of several recently
+used pairs. For a pair with a positive trace, a duration above its value raised the value
+and a duration below it lowered the value.
+
+\topic{How did the values determine the next draw?}
+When training was due, the probability of drawing pair $i$ was its current value divided
+by the sum of the values of all candidate pairs.
+\begin{equation}
+ P(i)=\frac{V_i}{\sum_j V_j}.
+\end{equation}
+A pair with a lower positive value remained eligible for selection. The algorithm
+revised the probabilities as balancing performance changed.
+
+\panel{9}{94 470 99 209}{.90}{\textbf{Adaptive selection.}
+The traces above show balancing performance. The rows below represent different
+pairs, with shading indicating selection probability and black marks indicating
+delivery. Panel D enlarges one interval. (Robbins et al., Fig.~5C--D.)}
+
+\topic{An example from the experiment}
+In panel D, the purple pattern's value initially stayed constant and later rose as
+performance improved. The orange pattern's value first rose and then fell as performance
+declined. The black marks show when the algorithm actually delivered each pattern.
+
+\source{Source \quad \paper, Fig.~5C--D, STAR Methods, \emph{Training signal paradigms},
+PDF pp.~21--22, Eqs.~(8)--(10), and \emph{Limitations of the study}.}
+
+\chapterline{7}{What improved during training?}{CONTROL BEHAVIOR AND PERFORMANCE}
+
+The authors alternated conditions across cycles or used adaptive training every cycle.
+
+\panel{9}{94 354 89 316}{.93}{\textbf{Control trajectories.}
+Panel E shows fitted force versus angle through a cycle. Panels F and G compare
+early and late trajectories for one organoid. (Robbins et al., Fig.~5E--G.)}
+
+\topic{How the control policy changed}
+Early episodes showed little structure in the relationship between angle and force.
+In the final third of the cycle, stable oscillations emerged near a preferred angle.
+
+\topic{How often did a cycle reach proficiency?}
+A cycle qualified if its 90th percentile duration exceeded 20.5 s, three standard deviations
+above the mean for the best of five stochastic controllers. The authors multiplied scores
+from 200 ms reads by $1.5$ to compare them with 300 ms reads.
+
+\centerfig{\begin{tikzpicture}[x=.203cm,y=.68cm]
+\foreach \x in {0,10,20,30,40,50}{
+ \draw[rulegray] (\x,-.4)--(\x,3.45);
+ \node[lab,below,text=muted] at (\x,-.44) {\x\%};
+}
+\foreach \y/\name/\v/\col in {3/No training pulses/2.3/muted,2/Random stimulation/4.5/sensor,1/Adaptive/23.1/motor,0/Continuous adaptive/46.4/motor}{
+ \node[lab,anchor=east] at (-.6,\y) {\name};
+ \fill[\col] (0,\y-.25) rectangle (\v,\y+.25);
+ \node[lab,anchor=west,font=\sffamily\small\bfseries] at (\v+.15,\y) {\v\%};
+}
+\end{tikzpicture}}
+\legendtext{\textbf{Proficient cycles, redrawn from Robbins et al., Fig.~6A--B.} The four groups contained
+130, 67, 91 and 138 cycles respectively. The study used 16 organoids for cart-pole training.}
+
+\topic{How cycle scores differed}
+The proficiency rate was 18.6 percentage points higher with adaptive than random training.
+Cycle scores were higher with adaptive training than with random ($p=0.0081$) or
+null feedback ($p=1.87\times10^{-7}$). Random and null scores did not differ significantly
+($p=0.079$). Gains did not consistently persist across rest periods.
+
+\topic{What did the study establish about plasticity?}
+Blocking glutamate receptors in three organoids reduced performance by 64\%, with
+substantial recovery after washout. The authors concluded that learning depended on
+glutamatergic signaling. The precise cellular mechanism remains unresolved.
+
+\source{Source \quad \paper, Figs.~4--7, Results and Discussion. Comparisons use Dunn's test with Holm correction.
+Cycles from a given organoid are repeated observations.}
+
+\chapterline{8}{How the authors handled network-wide bursts}{NEURAL ACTIVITY}
+\hypertarget{burst-handling}{}
+
+A pulse at one electrode could trigger spikes across much of the organoid. Such a
+response made it difficult to tell which motor site a sensory input selectively activated.
+The authors screened for bursts while testing the electrodes, before cart-pole training.
+
+\topic{How did they detect a burst?}
+For each test pulse $k$, the authors summed the evoked spike counts across all recording
+channels to obtain $N_k$. They classified the response as a burst when the total exceeded
+the median by more than three median absolute deviations (MAD).
+\[
+ m=\operatorname{median}_k N_k,\qquad
+ \mathrm{MAD}=\operatorname{median}_k |N_k-m|,\qquad
+ \boxed{N_k>m+3\,\mathrm{MAD}} .
+\]
+
+\topic{What did they exclude?}
+\textbf{Individual responses.} The authors omitted burst trials when estimating the
+multi-order connectivity $C_m$ in Eq.~(5). This kept widespread activity from inflating
+the estimated response of many channels to a single input.
+
+\textbf{Sensory candidates.} The authors excluded sites that evoked network-wide bursts
+on more than half of their trials. With 50 test pulses per site, the cutoff was 26 or
+more burst responses.
+
+\topic{What happened during balancing?}
+The real-time methods describe stimulation artifact removal, spike detection and
+smoothing. The paper reports no separate step that discarded burst windows during
+control. The decoder used the difference between the two smoothed motor counts.
+An equal increase in both counts cancels in the difference. Unequal increases can
+still drive the force to its limit.
+
+\begin{tabularx}{\linewidth}{@{}rrrcY@{}}
+\toprule
+\textbf{M1} & \textbf{M2} & \textbf{M2 $-$ M1} & \textbf{Force} & \textbf{Effect on the command}\\\midrule
+0 & 1 & $+1$ & $+10\unit{N}$ & Reference command\\
+20 & 21 & $+1$ & $+10\unit{N}$ & Adding 20 to both leaves the force unchanged.\\
+20 & 20 & $0$ & $0\unit{N}$ & Equal counts produce zero force.\\
+20 & 18 & $-2$ & $-10\unit{N}$ & Clipping limits the force magnitude.\\
+\bottomrule
+\end{tabularx}
+\tabletext{Calculated examples using the decoder on page~3. M1 and M2 represent smoothed counts.
+The example uses M2 minus M1 as the sign convention.}
+
+\topic{How did motor-site bursts relate to performance?}
+The authors measured how often stimulation of the future motor sites evoked a burst
+during electrode testing. Across 30 experiments, this percentage correlated positively
+with the 90th percentile of episode duration ($p=0.008$). The association does not
+establish that bursts during balancing improved control.
+
+\source{Source \quad \paper, Results, PDF pp.~4 and 9, Fig.~6E, and STAR Methods, PDF pp.~20--21,
+\emph{Stimulus-response characterization}, \emph{Neural configuration selection} and
+\emph{Real-time closed-loop implementation}.}
+
+\end{document}

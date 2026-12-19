@@ -91,8 +91,22 @@ even though crossing an angle threshold starts the post-fall trace.
 
 The front camera fits the entire stack. Videos include a top-right simulation
 clock and plots underneath for cart displacement, lower absolute angle, upper
-absolute angle, and applied cart force after saturation. Output is 800×1120,
+absolute angle, and applied cart force after saturation. Output is 880×1400,
 normally 20 fps. Unique timestamped filenames preserve previous recordings.
+
+Two plots sit side by side above the animation. Both use each link's angle
+from vertical (degrees) on X.
+
+- **Phase space** on the left shows each link's angular velocity (degrees per
+  second) on Y. The upper link's absolute velocity is the lower link's
+  velocity plus the relative rate at the upper hinge.
+- **Trajectory** on the right shows applied cart force (N) on Y. Both links
+  share the same force at each sample.
+
+Green follows the lower link and purple the upper link.
+Bright traces highlight the last second, and gold dots mark the latest samples.
+The axes expand to fit the observed angles, velocities and force during the fall.
+
 Phase labels distinguish balancing, the cart push, free falling, and post-fall
 tracing. Plot markers show the push start (yellow) and first crossing (red).
 Angle axes expand to keep the falling motion visible instead of clipping at 15°.
@@ -164,7 +178,6 @@ one-time sparse reward with frozen survival time; passive hinges; and the
 dashboard. For default seed 7, crossing is at 5.35 s, completion at 5.85 s,
 117 control steps, and terminal reward 5.30. No new image dependencies are needed.
 
-All nine tests passed. The verified recording
-`../videos/cartpole2x-balance-20261218-125314-458869-episode-0.mp4` has 118 frames
+All nine tests passed. The default recording has 118 frames
 (including reset) at 20 fps, with a matching CSV of 118 samples. All frames
 decoded successfully, including the final frame labeled `After fall: 0.50 s`.

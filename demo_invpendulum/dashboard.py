@@ -1,10 +1,12 @@
-"""Motor-shaft plant view, simulation clock, oscillations, current, and delay."""
+"""Motor pendulum with phase space, angle-current trajectory and time traces."""
 
 from pathlib import Path
 
 import gymnasium as gym
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+
+from trajectory import draw_trajectory
 
 
 class PlotDashboard(gym.Wrapper):
@@ -44,9 +46,14 @@ class PlotDashboard(gym.Wrapper):
 
     def render(self):
         frame = self.env.render()
-        height, width = frame.shape[:2]
+        height = frame.shape[0]
+        # Widen the dashboard so neither plot obscures the pendulum as it falls.
+        width = 1080
         canvas = Image.new('RGB', (width, height + 480), (17, 23, 33))
-        canvas.paste(Image.fromarray(frame), (0, 0))
+        panel_x = width - 275
+        canvas.paste('black', (0, 0, width, height))
+        plant = Image.fromarray(frame).resize((640, 480), Image.Resampling.LANCZOS)
+        canvas.paste(plant, ((width - plant.width) // 2, height - plant.height))
         draw = ImageDraw.Draw(canvas)
         draw.text((16, 14), 'MOTOR-SHAFT INVERTED PENDULUM', font=self.title_font, fill=(230, 235, 245))
         draw.text((16, 44), f'Current cap: +/-{self.current_limit:.3f} A  |  Guides: +/-{self.limit:g} deg',
@@ -60,19 +67,30 @@ class PlotDashboard(gym.Wrapper):
             draw.text((16, 92), f"CONTROL LOST AT {self.info['control_loss_time']:.3f} s; TRACING FALL",
                       font=self.font, fill=(255, 170, 90))
         elapsed = self.samples[-1][0]
-        draw.rounded_rectangle((width - 275, 12, width - 12, 133), radius=7, fill=(17, 23, 33))
-        draw.text((width - 259, 21), f't = {elapsed:6.3f} s', font=self.title_font, fill='white')
+        draw.rounded_rectangle((panel_x, 12, width - 12, 133), radius=7, fill=(17, 23, 33))
+        draw.text((panel_x + 16, 21), f't = {elapsed:6.3f} s', font=self.title_font, fill='white')
         for index, label in enumerate([
                 f"Input angle: {self.info['input_angle_deg']:+.2f} deg",
                 f"Derived velocity: {self.info['input_velocity_deg_s']:+.1f} deg/s",
                 f"Motor current: {self.info['applied_current']:+.3f} A"]):
-            draw.text((width - 259, 55 + index * 23), label, font=self.font, fill=(225, 233, 245))
+            draw.text((panel_x + 16, 55 + index * 23), label, font=self.font, fill=(225, 233, 245))
         data = np.asarray(self.samples)
         velocity_extent = max(30., 30 * np.ceil(np.nanmax(np.abs(data[:, [2, 7]])) / 30))
         # Duration is fixed before recording; only the visible trace grows.
         horizon = self.duration
         angle_peak = float(np.nanmax(np.abs(data[:, [1, 6]])))
         angle_extent = 16. if angle_peak <= 16. else float(np.ceil(1.15 * angle_peak))
+        # Scale the phase portrait from the physical velocity alone. The noisy
+        # derivative used by the controller can be much larger.
+        phase_speed = max(30., 10 * np.ceil(np.nanmax(np.abs(data[:, 2])) / 10))
+        draw_trajectory(draw, self.font, self.title_font, (12, 148),
+                        data[:, 0], data[:, 1], data[:, 2], title='Phase space',
+                        x_label='True angle [deg]', y_label='Angular velocity [deg/s]',
+                        x_limit=angle_extent, y_limit=phase_speed)
+        draw_trajectory(draw, self.font, self.title_font, (panel_x, 148),
+                        data[:, 0], data[:, 6], data[:, 4],
+                        x_label='Input angle [deg]', y_label='Applied current [A]',
+                        x_limit=angle_extent, y_limit=self.current_limit)
         delay_extent = max(100., 50 * np.ceil(np.max(data[:, 5]) / 50))
         panels = [
             ('Angle [deg]   green: true   gray: input   dashed: +/-15 deg', -angle_extent, angle_extent,

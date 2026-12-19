@@ -87,7 +87,17 @@ limit; no unsupported motor-current conversion is assumed. This force saturation
 represents the drive's available actuation. A calibrated force-per-ampere factor
 would be needed to express it as a physical current limit.
 
-Five plots show true/measured pole angle, true/estimated angular velocity,
+Two plots sit side by side above the animation.
+
+- **Phase space** on the left pairs true pole angle (degrees) with true angular
+  velocity (degrees per second). Its vertical scale follows the physical motion.
+- **Trajectory** on the right pairs measured input angle (degrees) with applied
+  cart force (N). Its vertical scale matches the configured force cap.
+
+Both use the angle time series range on X. Gold marks the latest sample,
+green highlights the last second, and the faint line shows earlier motion.
+
+Five time series show true/measured pole angle, true/estimated angular velocity,
 commanded/applied force, response delay, and cart displacement. All time axes
 have **integer labels at whole-second tick positions**. Their range stays
 fixed from zero to the actual episode end throughout the video. A physics-only
@@ -97,7 +107,7 @@ before recording. No preview data are supplied to the estimator or controller.
 The angle range starts at exactly **±16°** and expands symmetrically, with 15%
 headroom, only after true or measured data exceed that range. The range never
 shrinks during the episode. Orange event markers show delay/noise onset times.
-The MP4 is 800×1200 at 20 fps for the default control interval. The camera and
+The MP4 is 880×1376 at 20 fps for the default control interval. The camera and
 rail remain stationary while the cart moves across the view. The framing
 includes the default trajectory through its 80° fall; the long rail extends
 beyond the viewport. World-fixed one-metre markers (gold at the origin) make

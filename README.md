@@ -11,6 +11,10 @@ are installed on macOS.
 | [demo_linefollower](demo_linefollower/README.md) | Two optical sensors and independent wheel P controllers |
 | [demo_invpendulum](demo_invpendulum/README.md) | Motor-shaft pendulum with capped current, noise and delays |
 
+Each recording includes a compact trajectory plot on the right. The horizontal
+axis shows the input and the vertical axis shows the response. Gold marks the
+latest sample. All four dashboards link to [common/trajectory.py](common/trajectory.py).
+
 Build once from the repository root:
 
 ```sh

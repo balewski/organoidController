@@ -6,6 +6,7 @@ import numpy as np
 from controller import SensorPController
 from dashboard import PlotDashboard
 from env_wrapper import LineFollowerEnv
+from run_demo import measure_plot_duration
 from track import Track
 
 
@@ -30,20 +31,36 @@ class LineFollowerTests(unittest.TestCase):
 
     def test_centered_sensors_straddle_straight_line_edges(self):
         track = Track()
-        # Local edge samples on either side of a track point have similar reflectance.
-        index = 150
+        # The top straight runs horizontally from right to left.
+        index = len(track.points) // 4
         tangent = track.segments[index] / track.lengths[index]
         normal = np.array([-tangent[1], tangent[0]])
         left = track.reflectance(track.points[index] + .03 * normal)
         right = track.reflectance(track.points[index] - .03 * normal)
         self.assertLess(abs(left - right), .05)
 
-    def test_course_has_six_left_and_six_right_turning_sections(self):
+    def test_top_straight_connects_both_bends(self):
+        track = Track()
+        x, y = track.points.T
+        start, end = np.flatnonzero(y == y.max())[[0, -1]]
+        self.assertGreater(x[start] - x[end], 1.2)
+        self.assertTrue(np.all(y[start:end + 1] == y.max()))
+        self.assertTrue(np.all(track.segments[start:end, 0] < 0))
+        # Approach and exit are nearly horizontal, with no sharp corners.
+        joins = track.segments[[start - 1, end]]
+        self.assertTrue(np.all(np.abs(np.arctan2(joins[:, 1], -joins[:, 0])) < np.deg2rad(2)))
+        self.assertLess(track.reflectance([0., y.max()]), .1)
+        self.assertGreater(track.reflectance([0., y.min()]), .9)
+
+    def test_course_keeps_alternating_turns_off_the_straight(self):
         track = Track()
         following = np.roll(track.segments, -1, axis=0)
         turns = track.segments[:, 0] * following[:, 1] - track.segments[:, 1] * following[:, 0]
-        signs = np.sign(turns[np.abs(turns) > 1e-10])
-        self.assertEqual(np.count_nonzero(signs != np.roll(signs, 1)), 12)
+        signs = np.where(np.abs(turns) > 1e-10, np.sign(turns), 0)
+        sections = signs[signs != np.roll(signs, 1)]
+        self.assertEqual(np.count_nonzero(sections > 0), 6)
+        self.assertEqual(np.count_nonzero(sections < 0), 5)
+        self.assertEqual(np.count_nonzero(sections == 0), 1)
         self.assertGreater(np.mean(signs > 0), .2)
         self.assertGreater(np.mean(signs < 0), .2)
 
@@ -91,14 +108,38 @@ class LineFollowerTests(unittest.TestCase):
         finally:
             env.close()
 
+    def test_plot_window_covers_first_lap_then_scrolls(self):
+        plant = LineFollowerEnv(laps=2, max_steps=1800)
+        controller = SensorPController()
+        try:
+            duration = measure_plot_duration(plant, controller, 7, {})
+            env = PlotDashboard(plant, duration=duration)
+            observation, info = env.reset(seed=7)
+            while info['laps'] < 1:
+                observation, _, terminated, truncated, info = env.step(controller(observation))
+                self.assertFalse(terminated or truncated)
+            self.assertEqual(info['elapsed_time'], duration)
+            # The tracking-error trace reaches the right edge and stays there.
+            for _ in range(2):
+                frame = env.render()
+                self.assertTrue(np.any(np.all(frame[873:931, 779] == (100, 170, 255), axis=1)))
+                observation, *_ = env.step(controller(observation))
+        finally:
+            plant.close()
+
     def test_dashboard_and_time_limit(self):
         env = PlotDashboard(LineFollowerEnv(max_steps=1), duration=1)
         try:
+            self.assertEqual(measure_plot_duration(env.unwrapped, SensorPController(), 7, {}),
+                             env.unwrapped.dt)
             env.reset(seed=7)
-            _, _, terminated, truncated, _ = env.step([6, 6])
+            _, _, terminated, truncated, _ = env.step([3, 9])
             self.assertFalse(terminated)
             self.assertTrue(truncated)
-            self.assertEqual(env.render().shape, (960, 800, 3))
+            frame = env.render()
+            self.assertEqual(frame.shape, (960, 800, 3))
+            # Right sensor is brighter and right wheel faster at this start.
+            self.assertTrue(np.any(np.all(frame[210:315, 677:] == (255, 195, 75), axis=2)))
         finally:
             env.close()
 

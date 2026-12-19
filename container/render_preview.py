@@ -36,13 +36,18 @@ def extract(demo, video=None):
     stream = json.loads(probe.stdout)['streams'][0]
     if int(stream['nb_frames']) != len(rows):
         raise ValueError(f'{video}: video frame count differs from CSV sample count')
-    if int(stream['height']) < 600 or len(rows) < 3:
+    # Keep the plots above the cart-poles and the entire animation, trimming
+    # only the time series. The other demos keep their original 600 px view.
+    series_height = {'demo_cartpole': 600, 'demo_cartpole2x': 480}
+    height = int(stream['height'])
+    preview_height = height - series_height[demo] if demo in series_height else 600
+    if min(height, preview_height) < 600 or len(rows) < 3:
         raise ValueError(f'{video}: expected a complete dashboard recording')
     output = ROOT / demo / 'assets' / 'plant.png'
     output.parent.mkdir(exist_ok=True)
     subprocess.run([
         'ffmpeg', '-v', 'error', '-y', '-i', str(video),
-        '-vf', f'select=eq(n\\,{index}),crop=iw:600:0:0',
+        '-vf', f'select=eq(n\\,{index}),crop=iw:{preview_height}:0:0',
         '-frames:v', '1', '-update', '1', str(output),
     ], check=True)
     print(f'{demo}: t={times[index]:.3f} s / {times[-1]:.3f} s; {output}')

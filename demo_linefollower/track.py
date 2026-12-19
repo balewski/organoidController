@@ -9,11 +9,17 @@ class Track:
             raise ValueError("Track width must be positive")
         self.width = width
         t = np.linspace(0, 2 * np.pi, samples, endpoint=False)
-        # Six outward lobes and six inward bends give alternating left/right
-        # steering throughout the circuit, rather than a mostly convex loop.
         radius = 1.25 + .14 * np.cos(6 * t)
         self.points = np.column_stack([1.15 * radius * np.cos(t),
                                        .90 * radius * np.sin(t)])
+        # Join the two upper turning points where the curve is horizontal.
+        # Keep the original x coordinates and start indices around the loop.
+        top = samples // 4
+        y = self.points[:, 1]
+        right = np.argmax(y[:top])
+        left = top + np.argmax(y[top:])
+        y[right:left + 1] = y.max()
+
         self.segments = np.roll(self.points, -1, axis=0) - self.points
         self.lengths = np.linalg.norm(self.segments, axis=1)
         self.starts = np.r_[0, np.cumsum(self.lengths[:-1])]

@@ -1,7 +1,6 @@
 """Check the connected passive upper hinge, state contract, rewards, and video frame."""
 
 import unittest
-import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -79,10 +78,22 @@ class DoublePendulumTests(unittest.TestCase):
         dashboard = PlotDashboard(self.env, duration=20)
         obs, _ = dashboard.reset(seed=7)
         np.testing.assert_allclose(dashboard.samples[-1][2:4], np.rad2deg(absolute_angles(obs)))
-        _, _, _, _, info = dashboard.step(np.array([1000.]))
+        obs, _, _, _, info = dashboard.step(np.array([1000.]))
+        rates = np.rad2deg([obs[4], obs[4] + obs[5]])
+        np.testing.assert_allclose(dashboard.samples[-1][5:7], rates)
         self.assertAlmostEqual(info["applied_force"], 100)
         self.assertEqual(dashboard.samples[-1][4], info["applied_force"])
-        self.assertEqual(dashboard.render().shape, (1120, 800, 3))
+        frame = dashboard.render()
+        self.assertEqual(frame.shape, (1400, 880, 3))
+        # Each phase marker uses that link's own absolute angular velocity.
+        phase = np.all(frame[:285, :276] == (255, 195, 75), axis=2)
+        bound = max(10, 10 * np.ceil(np.max(np.abs(rates)) / 10))
+        for rate in rates:
+            row = round(180 - 94 * rate / bound)
+            self.assertTrue(phase[row].any())
+        # Both link angles are plotted against the same saturated positive force.
+        gold = np.all(frame[80:92, 288:552] == (255, 195, 75), axis=2)
+        self.assertGreater(np.ptp(np.where(gold)[1]), 9)
 
     def test_balance_push_and_exact_half_second_trace(self):
         for dt in [.05, .1]:
@@ -144,18 +155,21 @@ class DoublePendulumTests(unittest.TestCase):
                 self.assertFalse(terminated, f"seed={seed}")
                 self.assertFalse(truncated)
 
-    def test_video_encoder_preserves_the_last_trace_frame(self):
+    def test_video_encoder_preserves_trace_frame_order(self):
         with tempfile.TemporaryDirectory() as folder:
             recorder = ExactFrameRecordVideo(self.env, folder, fps=20, name_prefix="precision-test")
             recorder.start_recording("precision-test")
-            recorder.recorded_frames = [np.full((32, 32, 3), i, dtype=np.uint8) for i in range(118)]
+            # Alternating brightness exposes a duplicated or skipped sample even
+            # when the encoded frame count is correct.
+            recorder.recorded_frames = [np.full((32, 32, 3), (i % 2) * 255, dtype=np.uint8)
+                                        for i in range(118)]
             recorder.stop_recording()
             path = Path(folder) / "precision-test.mp4"
-            probe = json.loads(subprocess.check_output([
-                "ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
-                "-show_entries", "stream=nb_read_frames", "-of", "json", str(path)
-            ], text=True))
-            self.assertEqual(int(probe["streams"][0]["nb_read_frames"]), 118)
+            raw = subprocess.check_output([
+                "ffmpeg", "-v", "error", "-i", str(path), "-f", "rawvideo", "-pix_fmt", "gray", "-"
+            ])
+            frames = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 32, 32)
+            np.testing.assert_array_equal(frames.mean(axis=(1, 2)) > 128, np.arange(118) % 2)
 
 
 if __name__ == "__main__":

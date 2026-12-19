@@ -6,6 +6,7 @@ import gymnasium as gym
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from env_wrapper import absolute_angles
+from trajectory import draw_trajectory
 
 
 class PlotDashboard(gym.Wrapper):
@@ -24,10 +25,16 @@ class PlotDashboard(gym.Wrapper):
         self.first_fall_time = None
         self.phase = "BALANCING"
 
+    def _sample(self, observation, elapsed, force):
+        angles = np.rad2deg(absolute_angles(observation))
+        # The upper hinge rate is relative to the moving lower link.
+        rates = np.rad2deg([observation[4], observation[4] + observation[5]])
+        self.samples.append((elapsed, float(observation[0]), *angles, force, *rates))
+
     def reset(self, **kwargs):
         observation, info = self.env.reset(**kwargs)
-        angles = np.rad2deg(absolute_angles(observation))
-        self.samples = [(0.0, float(observation[0]), *angles, 0.0)]
+        self.samples = []
+        self._sample(observation, 0.0, 0.0)
         self.terminated = False
         self.first_fall_time = None
         self.phase = "BALANCING"
@@ -35,9 +42,7 @@ class PlotDashboard(gym.Wrapper):
 
     def step(self, action):
         observation, reward, terminated, truncated, info = self.env.step(action)
-        angles = np.rad2deg(absolute_angles(observation))
-        self.samples.append((info["elapsed_time"], float(observation[0]),
-                             *angles, info["applied_force"]))
+        self._sample(observation, info["elapsed_time"], info["applied_force"])
         self.terminated = terminated
         self.first_fall_time = info["first_fall_time"]
         self.phase = info["phase"]
@@ -45,24 +50,45 @@ class PlotDashboard(gym.Wrapper):
 
     def render(self):
         frame = self.env.render()
-        height, width = frame.shape[:2]
+        plant = Image.fromarray(frame).resize((680, 544), Image.Resampling.LANCZOS)
+        width, height = 880, 376 + plant.height
         canvas = Image.new("RGB", (width, height + 480), (17, 23, 33))
-        canvas.paste(Image.fromarray(frame), (0, 0))
+        canvas.paste("black", (0, 0, width, height))
+        canvas.paste(plant, ((width - plant.width) // 2, 376))
         draw = ImageDraw.Draw(canvas)
         elapsed = self.samples[-1][0]
-        draw.rounded_rectangle((width - 190, 14, width - 14, 60), radius=8, fill=(17, 23, 33))
-        draw.text((width - 176, 24), f"t = {elapsed:6.2f} s", font=self.large_font, fill="white")
-        draw.text((18, 18), "DOUBLE CART-POLE", font=self.large_font, fill=(225, 233, 245))
-        draw.text((18, 48), f"Each link limit: +/-{self.limit:g} deg to vertical", font=self.font, fill=(255, 155, 110))
-        draw.text((18, 72), self.phase, font=self.font,
+        draw.rounded_rectangle((564, 12, width - 12, 364), radius=7, fill=(17, 23, 33))
+        draw.text((580, 24), "DOUBLE CART-POLE", font=self.large_font, fill=(225, 233, 245))
+        draw.text((580, 60), f"t = {elapsed:6.2f} s", font=self.large_font, fill="white")
+        _, _, lower_angle, upper_angle, applied_force, lower_rate, upper_rate = self.samples[-1]
+        for index, label in enumerate([
+                f"Lower angle: {lower_angle:+.2f} deg",
+                f"Upper angle: {upper_angle:+.2f} deg",
+                f"Lower velocity: {lower_rate:+.1f} deg/s",
+                f"Upper velocity: {upper_rate:+.1f} deg/s",
+                f"Applied force: {applied_force:+.2f} N"]):
+            draw.text((580, 100 + index * 23), label, font=self.font, fill=(225, 233, 245))
+        draw.text((580, 228), f"Each link limit: +/-{self.limit:g} deg to vertical", font=self.font, fill=(255, 155, 110))
+        draw.text((580, 277), self.phase, font=self.font,
                   fill=(255, 110, 90) if self.first_fall_time is not None else (160, 220, 170))
         if self.first_fall_time is not None:
-            draw.text((18, 94), f"After fall: {elapsed - self.first_fall_time:.2f} s",
+            draw.text((580, 305), f"After fall: {elapsed - self.first_fall_time:.2f} s",
                       font=self.font, fill=(255, 110, 90))
 
         data = np.asarray(self.samples)
         force_extent = max(5.0, 5 * np.ceil(np.nanmax(np.abs(data[:, 4])) / 5))
-        angle_extent = max(18, self.limit * 1.2, 15 * np.ceil(np.nanmax(np.abs(data[:, 2:4])) / 15))
+        angle_peak = np.nanmax(np.abs(data[:, 2:4]))
+        angle_extent = max(18, self.limit * 1.2, 15 * np.ceil(angle_peak / 15))
+        plot_angle = max(5, 5 * np.ceil(angle_peak / 5))
+        phase_speed = max(10, 10 * np.ceil(np.nanmax(np.abs(data[:, 5:7])) / 10))
+        draw_trajectory(draw, self.font, self.large_font, (12, 12),
+                        data[:, 0], data[:, 2], data[:, 5], second_x=data[:, 3], second_y=data[:, 6],
+                        title="Phase space", x_label="Angle to vertical [deg]",
+                        y_label="Angular velocity [deg/s]", x_limit=plot_angle, y_limit=phase_speed)
+        draw_trajectory(draw, self.font, self.large_font, (288, 12),
+                        data[:, 0], data[:, 2], data[:, 4], second_x=data[:, 3],
+                        x_label="Angle to vertical [deg]", y_label="Applied cart force [N]",
+                        x_limit=plot_angle, y_limit=force_extent)
         horizon = max(self.duration, np.ceil(elapsed))
         plots = [
             ("Cart displacement [m]", 1, 1.1, (80, 160, 255)),

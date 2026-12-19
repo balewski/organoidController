@@ -12,10 +12,9 @@ motor, and the right sensor controls only the right motor. The robot has real
 MuJoCo wheel-ground contacts, inertia, friction, a rear ball caster, finite motor
 torque, and two downward-facing optical reflectance sensors.
 
-The closed loop has **six left-turning and six right-turning sections**:
-six outward lobes alternate with six inward bends. The inset sits in the empty
-center so none of the turns are hidden. The two optical P controllers handle
-these changes of direction without using the track map.
+The top of the loop is a **1.21 m horizontal straight** between the two
+upper bends. The rest of the track keeps its alternating left and right turns.
+The inset sits in the empty center, leaving the entire course visible.
 
 ## Run in the shared Podman image
 
@@ -84,6 +83,8 @@ rl-py run_demo.py --laps 2 --duration 90 --record
 rl-py run_demo.py --kp 12 --base-speed 6 --record
 # Change noise and starting conditions:
 rl-py run_demo.py --seed 3 --sensor-noise 0.01 --start-index 200 --record
+# Start at the right end of the straight, heading left:
+rl-py run_demo.py --start-index 112 --record
 rl-py run_demo.py --lateral-offset 0.01 --heading-offset 3
 # Change control interval: 10 * 2 ms = 20 ms:
 rl-py run_demo.py --frame-skip 10
@@ -113,13 +114,14 @@ sensors can see only white; this simple controller has no search/recovery mode.
 | Motor torque limit / velocity gain | ±0.12 N·m / 0.02 N·m·s/rad | `robot.xml` |
 | Track width | 0.06 m | `--line-width` |
 | Sensor noise standard deviation | 0.005 reflectance units | `--sensor-noise` |
-| Closed-loop curve | 600 segments, six left and six right bends | `track.py` |
+| Closed-loop curve | 600 segments, six left bends, five right bends, one straight | `track.py` |
 
 Paint is thin, noncolliding geometry: it does not guide the wheels mechanically.
 `track.py` generates it at model load time, so visible geometry and sensor
-readings stay aligned when the curve is edited. The radius is
-`1.25 + 0.14 * cos(6*t)` meters, with x/y scaling of 1.15/0.90. The cosine
-frequency controls the number of lobes and its amplitude controls bend depth.
+readings stay aligned when the curve is edited. The initial radius is
+`1.25 + 0.14 * cos(6*t)` meters, with x/y scaling of 1.15/0.90.
+The points between the two upper peaks (indices 112 through 188 by default)
+share one constant y coordinate. The straight is centered at index 150.
 Retune speed/gain if geometry,
 sensor spacing, line width, or timing changes substantially. Friction and sensor
 parameters are illustrative rather than calibrated against specific hardware.
@@ -132,6 +134,18 @@ and tracking error. Green denotes left and orange denotes right. Output is
 800×960 at 20 fps for the default interval. `ExactFrameRecordVideo` retains
 Gymnasium recording behavior while correcting MoviePy's last-frame rounding.
 
+The three time plots span one lap (0 to 38.25 s by default). Before recording,
+a run without rendering measures the first lap or the time to an earlier stop.
+The simulation then restarts with the same seed and starting conditions. On
+longer runs the plots scroll, keeping the first lap's time span. The CSV
+still covers the full run.
+
+The trajectory plot on the right shows the steering response. **X** is right
+minus left optical reflectance. **Y** is measured right minus left wheel speed
+in rad/s. The gold dot marks the latest sample, green highlights the last second,
+and the faint line shows the earlier path. These differences are computed for
+display only. Each motor still uses its own sensor.
+
 CSV files contain time, both reflectances, both speed commands, measured wheel
 speeds and motor torques, robot x/y, tracking error, and laps. `--video-dir`
 changes the output location for both formats. Unique timestamps preserve older
@@ -142,11 +156,11 @@ rl-py -m unittest -v test_linefollower.py
 rl-py ../container/render_preview.py --demo demo_linefollower  # Extract the midpoint of the newest recording.
 ```
 
-Verified default run (seed 7): one lap in **38.45 s**, 769 control steps,
-**0.89 cm RMS** and **1.91 cm peak** tracking error. All eight tests passed,
+Verified default run (seed 7): one lap in **38.25 s**, 765 control steps,
+**0.87 cm RMS** and **1.91 cm peak** tracking error. All ten tests passed,
 including full circuits from six starting points, independent sensor wiring,
-paint/floor discrimination, motor saturation, reset, and dashboard rendering.
-The 770-frame MP4 includes the reset frame; its matching CSV records every
+paint/floor discrimination, motor saturation, reset, and one-lap plot scrolling.
+The 766-frame MP4 includes the reset frame. Its matching CSV records every
 control interval. These results apply to the supplied geometry and defaults.
 
 The repository `.gitignore` excludes shared `videos/` outputs in every clone.

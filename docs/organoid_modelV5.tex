@@ -1,0 +1,751 @@
+% Standalone source. Run pdflatex twice, or run docs/buildTex.sh 2.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,enumitem,tabularx,microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={A Reduced Model of a Synthetic Cortical Organoid (V5)},
+ pdfauthor={PI Jan Balewski and Frontier Labs AIs},
+ pdfsubject={Non-normal recurrent dynamics and input plasticity}}
+\setlength{\emergencystretch}{3em}
+\setlength{\intextsep}{10pt}
+\setcounter{tocdepth}{2}
+\makeatletter
+\renewcommand*\l@section[2]{\@dottedtocline{1}{0em}{1.5em}{\bfseries #1}{#2}}
+\makeatother
+\raggedbottom
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\tr}{^{\mathsf T}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\tikzset{
+ box/.style={draw,rounded corners=2pt,align=center,minimum height=10mm,
+   inner sep=4pt,fill=black!3,font=\small},
+ main/.style={box,fill=blue!6,draw=blue!45!black},
+ slow/.style={box,fill=orange!10,draw=orange!50!black},
+ flow/.style={-{Stealth[length=2mm]},semithick},
+ change/.style={flow,dashed,draw=orange!50!black},
+ tag/.style={font=\footnotesize,fill=white,inner sep=1.5pt,align=center}}
+\title{\vspace{-24pt}\textbf{A Reduced Model of a Synthetic\\Cortical Organoid (V5)}\\[4pt]
+ \large Transient amplification and plasticity of the input map}
+\author{PI Jan Balewski\\
+ \small NERSC, Lawrence Berkeley National Laboratory\\
+ \small Berkeley, CA 94720, USA
+ \and
+ Frontier Labs AIs\\
+ \small Intelligence level: Winter 2026}
+\date{\vspace{-6pt}\today}
+
+
+\begin{document}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\maketitle
+\vspace{-20pt}
+\begin{abstract}
+We model $N=200$ observable neurons and $D=6$ latent modes of a
+larger hidden population. Each of $M=20$ binary stimulation channels
+targets one neuron. Plastic weights $\mathbf{w}$ set the input map
+$B(\mathbf{w})$ that drives these modes.
+The fixed map $C$ projects latent activity to all neurons. Each produces
+at most one spike per millisecond bin through a Bernoulli draw.
+
+We assign $K=1$ plastic weight per input neuron. Each weight scales
+both response timescales of its channel. Paired pulses can update several
+gains. The recurrent matrix $A$ is fixed, stable, and non-normal.
+\end{abstract}
+{\fontsize{9.7}{11.1}\selectfont\setlength{\parskip}{0pt}\tableofcontents}
+
+%======================================================================
+\clearpage
+\section{What part of the organoid do we model?}
+\subsection{The interface and the hidden population}
+We observe spikes from $N$ interface neurons. The first $M\leq N$
+can each receive stimulation. We use $D$ latent modes to describe the
+collective activity of the hidden population. Let $K$ count adjustable
+weights per input neuron. The default dimensions are
+\begin{equation}
+ \underbrace{N=200}_{\text{observable neurons}}\quad
+ \underbrace{M=20}_{\text{input channels}}\quad
+ \underbrace{D=6}_{\text{latent modes}}\quad
+ \underbrace{K=1}_{\text{weights per input}} .
+ \label{eq:dimensions}
+\end{equation}
+Let $N_{\rm hid}$ count the hidden neurons. Index time bins of width
+$\Delta=1\unit{ms}$ by $n=0,1,\ldots$. The vector $x_n\in\R^D$ holds real
+mode amplitudes $x_{q,n}$ for $q=1,\ldots,D$. Superscript $\mathsf T$
+denotes transposition. The weights $\mathbf{w}$ set the input map $B(\mathbf{w})$.
+The fixed matrix $A$ propagates activity and $C$ gives the shared log drive.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+ \draw[rounded corners=5pt,fill=blue!2] (0,0) rectangle (13.25,4.6);
+ \node[anchor=west,font=\small\bfseries] at (.2,4.25) {One organoid};
+ \node[main,minimum width=8.4cm] (net) at (6.25,3.38)
+   {Unobserved network \quad $N_{\rm hid}\gg N$\\
+    $D=6$ modes \quad $x_n=(x_{1,n},\ldots,x_{D,n})\tr$};
+ \node[box,minimum width=8.4cm] (obs) at (6.25,.85)
+   {Accessible population \quad $N=200$ neurons\\
+    Target $M=20$ neurons \qquad Observe $N$ spike trains};
+ \draw[flow] (4,1.37) -- node[tag,left] {plastic input $B(\mathbf{w})$} (4,2.86);
+ \draw[flow] (8.5,2.86) -- node[tag,right] {projection $C$} (8.5,1.37);
+ \draw[flow] (net.east) -- ++(.82,0) |- ([yshift=.28cm]net.north east) -- (net.north east);
+ \node[font=\footnotesize,align=center] at (12.25,3.57) {fixed\\$A$\\recurrent};
+ \draw[flow] (3.9,-.82) -- (3.9,.32);
+ \draw[flow] (8.6,.32) -- (8.6,-.82);
+ \node[font=\small,anchor=north] at (3.9,-.85) {Binary pulse trains};
+ \node[font=\small,anchor=north] at (8.6,-.85) {Observed spikes};
+\end{tikzpicture}
+\caption{Pulses reach all neurons through the shared latent state. A positive
+pulse drive raises the target's unclipped log intensity (Section~\ref{sec:bounds}).
+There is no separate direct input to its spike generator.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Three maps describe the organoid}
+Let $\mathbf{w}_n$ and $h_n$ be the weight and filtered input vectors at the start
+of bin $n$. Updating the filters with that bin's pulses gives $h_{n+1}$. Let
+$\varepsilon_n\in\R^D$ represent spontaneous fluctuations in that bin.
+Recurrent activity, filtered input and fluctuations together determine the next state.
+\begin{equation}\label{eq:core}
+ \boxed{x_{n+1}=
+ \underbrace{A x_n}_{\text{recurrent activity}}+
+ \underbrace{B(\mathbf{w}_n)h_{n+1}}_{\text{external drive}}+
+ \underbrace{\varepsilon_n}_{\text{fluctuations}} .}
+\end{equation}
+Spikes in bin $n$ use $x_n$ and prior spikes. A pulse can first affect firing in bin $n+1$.
+
+\begin{table}[ht]
+\centering\small
+\caption{Each of the $M=20$ channels has two filter columns and one plastic weight.}
+\begin{tabularx}{\linewidth}{@{}lllY@{}}
+\toprule
+Map & Dimensions & Size & Role\\
+\midrule
+$B(\mathbf{w})$ & $D\times 2M$ & $6\times40$ & One learned gain per input channel\\
+$A$ & $D\times D$ & $6\times6$ & Fixed non-normal recurrent dynamics\\
+$C$ & $N\times D$ & $200\times6$ & Fixed projection to shared log drive\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\clearpage
+\section{Where do spontaneous spikes come from?}
+\subsection{Stable recurrence with transient amplification}
+For modes $p,q=1,\ldots,D$, entry $A_{pq}$ transfers activity from mode
+$q$ to mode $p$ in one bin. Define the spectral radius $\rho(A)$ as the
+largest eigenvalue magnitude and $\|A\|_2$ as the largest singular value.
+We impose three conditions on the same fixed matrix,
+\begin{equation}
+ \underbrace{AA\tr\ne A\tr A}_{\text{non-normal}}\qquad
+ \underbrace{\rho(A)<1}_{\text{asymptotically stable}}\qquad
+ \underbrace{\|A\|_2>1}_{\text{transient amplification}} .
+ \label{eq:nonnormal}
+\end{equation}
+Without further drive, every perturbation eventually decays. Some
+directions grow first. Non-normality alone does not ensure growth.
+Selective amplification in recurrent circuits motivates this choice
+\cite{murphy,hennequin}.
+
+Let $Q$ be the covariance of the zero-mean Gaussian fluctuations
+$\varepsilon_n$, drawn independently across bins from $\mathcal N(0,Q)$.
+With zero input and empty filters, Eq.~\eqref{eq:core} reduces to
+\begin{equation}
+ x_{n+1}=Ax_n+\varepsilon_n,\qquad \varepsilon_n\sim\mathcal N(0,Q).
+ \label{eq:spontaneous}
+\end{equation}
+The stationary latent distribution remains Gaussian. Write
+$\operatorname{Cov}$ for covariance and $\Sigma$ for the stationary
+covariance of $x_n$. Then
+\begin{equation}
+ \Sigma=A\Sigma A\tr+Q,\qquad
+ \operatorname{Cov}(Cx_n)=C\Sigma C\tr .
+ \label{eq:cov}
+\end{equation}
+The shared drive $Cx_n$ has covariance of rank at most $D$. When many
+neurons respond with the same sign to an amplified mode, the exponential
+intensity law can turn a positive excursion into a peak in population firing.
+
+\subsection{One Bernoulli draw per neuron per bin}
+For neuron $i=1,\ldots,N$, row $C_i$ contains loadings $C_{iq}$ on the
+latent modes. Let $\beta_i$ be its baseline log intensity relative to
+$\lambda_{\rm ref}=1\unit{Hz}$. Refractory history $R_{i,n}$ suppresses
+firing with strength $\gamma_i\geq0$ and decay time $\tau_R$. For any
+time constant $\tau>0$, set $\alpha(\tau)=\exp(-\Delta/\tau)$.
+
+Let $\eta_{i,n}$ be the log intensity before clipping to the limits
+$\eta_{\min},\eta_{\max}$. For a scalar $v$ and bounds $a\le b$, define
+$\operatorname{clip}(v,a,b)=\min(b,\max(a,v))$. Treat the conditional
+intensity $\lambda_{i,n}$ in Hz as constant within one bin. With $\Delta$
+in seconds, the probability of a spike is $\pi_{i,n}$. Draw the binary
+output $y_{i,n}\in\{0,1\}$ independently across neurons given the state.
+\begin{align}
+ \eta_{i,n}&=\beta_i+C_i x_n-\gamma_i R_{i,n},\label{eq:eta}\\
+ \lambda_{i,n}&=\lambda_{\rm ref}\exp\{\operatorname{clip}(\eta_{i,n},\eta_{\min},\eta_{\max})\},
+ \qquad \pi_{i,n}=1-\exp(-\Delta\lambda_{i,n}),\label{eq:rate}\\
+ y_{i,n}\mid x_n,R_{i,n}&\sim\operatorname{Bernoulli}(\pi_{i,n}),\qquad
+ R_{i,n+1}=\alpha(\tau_R)R_{i,n}+y_{i,n}.\label{eq:spikes}
+\end{align}
+The expected output rate in that bin is $\pi_{i,n}/\Delta$. A spike adds
+one to the history, reducing the next intensity by a factor $e^{-\gamma_i}$
+when clipping is inactive and other inputs are unchanged. Consecutive
+bins can both contain a spike. Only the neuron's own history receives
+the sampled spike.
+
+%======================================================================
+\clearpage
+\section{How does external stimulation enter the network?}
+\subsection{Binary pulse trains and recovery}
+For each channel $a=1,\ldots,M$ and time bin $n$, the external stimulator
+sends a binary command $u_{a,n}\in\{0,1\}$. A value of 0 means no pulse.
+A value of 1 triggers one pulse of fixed amplitude and waveform. Channel and
+timing encode the input. The output $y_{i,n}$ records a spike. A command
+does not guarantee a spike.
+
+Let $g_a\geq0$ be the fixed gain of a fully recovered channel and
+$d_{a,n}\in[0,1]$ its available fraction. Each pulse depletes a fraction
+$U_a\in[0,1]$ of that availability, which recovers with time constant
+$\tau_D$. The effective drive $p_{a,n}$ is real-valued inside the model.
+\begin{align}
+ p_{a,n}&=g_a d_{a,n}u_{a,n},\label{eq:strength}\\
+ d_{a,n+1}&=1-\alpha(\tau_D)\{1-d_{a,n}(1-U_a u_{a,n})\}.
+ \label{eq:recovery}
+\end{align}
+Collect these drives in $p_n=(p_{1,n},\ldots,p_{M,n})\tr$. Identical
+commands can evoke different responses while a channel recovers.
+
+\subsection{A fast response and a slow response}\label{sec:filters}
+Each channel has a fast and a slow filter. They account for the factor of
+two in $D\times 2M$. Section~\ref{sec:rule} defines pairing separately. For filter
+$j=1,2$, let $h_{aj,n}$ be its state, $\tau_j$ its time constant and
+$\alpha_j=\alpha(\tau_j)$ its decay factor. Stack the states in channel
+order into $h_n\in\R^{2M}$. Let $B_{aj}(\mathbf{w})$ denote column $2(a-1)+j$.
+\begin{align}
+ h_{aj,n+1}&=\alpha_j h_{aj,n}+(1-\alpha_j)p_{a,n},\label{eq:filter}\\
+ B(\mathbf{w}_n)h_{n+1}&=\sum_{a=1}^{M}\sum_{j=1}^2 B_{aj}(\mathbf{w}_n) h_{aj,n+1}.
+ \label{eq:drive}
+\end{align}
+Use $(\tau_1,\tau_2)=(5,50)\unit{ms}$. Each baseline column is a unit
+direction $b_{aj}\in\R^D$ scaled by a mixing weight $\omega_{aj}$, so
+$B_{aj}(\mathbf{0})=\omega_{aj}b_{aj}$. The weights sum to one. We use
+$(\omega_{a1},\omega_{a2})=(0.7,0.3)$. Holding the prior state and noise
+fixed, let $\delta\eta_{i,n+1}$ denote the change in log intensity for neuron $i$
+due to a pulse on $a$. This includes the targeted neuron $i=a$.
+\begin{equation}
+ \delta \eta_{i,n+1}=p_{a,n}\sum_{j=1}^{2}(1-\alpha_j) C_i B_{aj}(\mathbf{w}_n).
+ \label{eq:direct}
+\end{equation}
+The pulse uses the weights at the start of bin $n$. The update to $\mathbf{w}_{n+1}$
+first affects the next step, including any remaining filter activity.
+
+\subsection{How does a pulse reach an amplified direction?}
+Hold $\mathbf{w}$ fixed and compare two trajectories with identical initial state
+and noise. Give one trajectory a single pulse with $p_{a,n}=1$ and leave
+the other unstimulated. Let $\delta x_{n+L}$ be their difference after
+$L\geq1$ bins. Index filter contributions by $m=1,\ldots,L$.
+\begin{equation}
+ \delta x_{n+L}=\sum_{m=1}^{L} A^{L-m}
+ \sum_{j=1}^2 (1-\alpha_j)\alpha_j^{m-1}B_{aj}(\mathbf{w}).
+ \label{eq:propagate}
+\end{equation}
+The first bin gives Eq.~\eqref{eq:direct} after projection by $C_i$.
+Transient amplification can produce a delayed peak. Section~\ref{sec:gain}
+shows how the response scales when comparing two fixed weight vectors.
+
+%======================================================================
+\clearpage
+\section{How does the input layer learn?}\label{sec:gain}
+\subsection{One gain per input neuron}
+Let $w_a\in[-1,1]$ be the plastic weight of input neuron $a$ and
+$\mathbf{w}=(w_1,\ldots,w_M)\tr$ the weight vector. Let $\rho_g$ be the maximum fractional gain
+change, with $0<\rho_g<1$. The multiplier $m_a$ scales both columns
+of input $a$ in the baseline map $B_0=B(\mathbf{0})$.
+\begin{equation}\label{eq:B}
+ \boxed{m_a=1+\rho_g w_a,\qquad B_{aj}(\mathbf{w})=m_a B_{aj}(\mathbf{0}),\quad j=1,2.}
+\end{equation}
+With time indices, $w_{a,n}$ is component $a$ of the vector $\mathbf{w}_n$ and
+$m_{a,n}=1+\rho_g w_{a,n}$. The fixed gain $g_a$ in Eq.~\eqref{eq:strength} sets the pulse scale before
+filtering. The learned multiplier $m_a$ acts after filtering. It preserves
+the relative fast and slow contributions and the direction of each column.
+Appendix~\ref{app:choices} compares other choices of $K$.
+
+\subsection{How can learning transfer between channels?}
+Suppose channels 3 and 5 receive a pair of pulses. If only their own
+weights change, the isolated response of channel 7 is unchanged under
+matched initial conditions. V5 therefore allows this pair to change
+$w_7$ even while channel 7 is silent. Section~\ref{sec:rule} specifies how
+each input responds to the same pair.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+ \node[box] (p) at (0,0) {Later pulse\\channel 7};
+ \node[slow] (h) at (4.4,0) {Channel 7 gain\\$m_7$};
+ \node[main] (x) at (7.9,0) {Latent activity\\fixed $A$};
+ \node[box] (o) at (11.4,0) {Log drive\\fixed $C$};
+ \node[box] (i) at (0,-1.8) {Earlier pair\\channels 3, 5};
+ \node[slow] (w) at (4.4,-1.8) {Update to $w_7$};
+ \node[box] (g) at (9.5,-1.8) {Network state\\at pairing};
+ \draw[flow] (p)--(h);
+ \draw[flow] (h)--(x);
+ \draw[flow] (x)--(o);
+ \draw[flow] (i)--node[tag,above]{timing}(w);
+ \draw[change] (w)--(h);
+ \draw[change] (g.west) -- node[tag,above]{gate} (w.east);
+\end{tikzpicture}
+\caption{Earlier pulses can change several weights. Only $w_7$ directly scales
+the later response to an isolated pulse on channel 7.}
+\label{fig:transfer}
+\end{figure}
+
+\subsection{What would change in the observed response?}
+Hold $\mathbf{w}$ fixed for an isolated unit drive on channel $a$. Both filters sum
+to one over time. Define $\bar b_a(\mathbf{w})=B_{a1}(\mathbf{w})+B_{a2}(\mathbf{w})$, let $I_D$
+be the identity, and let $F$ sum propagation over lags $\ell\geq0$.
+Write $P_{ia}$ for the summed change in shared log drive for neuron $i$.
+\begin{align}
+ F&=\sum_{\ell=0}^\infty A^\ell=(I_D-A)^{-1},\qquad
+ P_{ia}(\mathbf{0})=C_i F\bar b_a(\mathbf{0}),\label{eq:gain}\\
+ P_{ia}(\mathbf{w})&=C_i F\bar b_a(\mathbf{w})=(1+\rho_g w_a)P_{ia}(\mathbf{0}).
+ \label{eq:sensitivity}
+\end{align}
+Relative to baseline, the multiplier $m_a$ scales every lag in
+Eq.~\eqref{eq:propagate} when weights are held fixed throughout each
+response. The latent response peaks at the same time. During learning or forgetting,
+each bin uses the current multiplier. Clipping, refractoriness and the nonlinear conversion from log intensity
+to spike probability can change the shape of the observed response.
+
+\clearpage
+\section{A pair-based rule for reversible neuroplasticity}\label{sec:rule}
+\subsection{Five assumptions about stimulation and learning}
+Each training pattern consists of two successive external pulses.
+All external pulses enter the same trace. Pulses from different patterns
+can interact, and the model assigns no special role to a training channel.
+\begin{enumerate}[leftmargin=*,label=\textbf{\arabic*.},itemsep=4pt]
+ \item \textbf{Earlier pulses leave a decaying trace.} Each new pulse
+ interacts with all earlier pulses, including those on its own channel.
+ A pulse's contribution to the trace decays exponentially.
+ \item \textbf{Order matters.} The earlier and later channels play
+ different roles. Reversing their order can change the sign of the update.
+ \item \textbf{The interface accepts concurrent inputs.} Several channels can
+ carry signals in one time bin. Their contributions to the latent drive
+ add according to Eq.~\eqref{eq:drive}.
+ \item \textbf{Pairing requires a time difference.} Pulses in the same
+ bin cannot pair with one another. Each can interact with the existing
+ trace and enters the trace for future pulses.
+ \item \textbf{The pairing signal contains only pairwise terms.}
+ We sum the contributions of ordered pairs before applying the state
+ gate and saturation. There is no separate three-way learning term.\footnote{In
+ hippocampal slices, Mag\'o et al.~\cite{mago} found that near-synchronous
+ activation of three nearby distal spines induced potentiation where two
+ were insufficient. Whether a third stimulation electrode improves
+ organoid learning remains open.}
+\end{enumerate}
+
+\subsection{How do the assumptions enter the equations?}
+Use $a$ for the earlier input, $a'$ for the current input and $c$ for the
+input whose weight is updated. Each index ranges from 1 to $M$.
+The trace $e_n\in\R^M$ stores each channel's past drive $e_{a,n}$ with
+decay time $\tau_e$. The vector $f_n\in\R^D$ projects current drives
+through the baseline map.
+\begin{equation}\label{eq:e}
+ e_{n+1}=\alpha(\tau_e)(e_n+p_n),\qquad
+ f_n=\sum_{a'=1}^M p_{a',n}\bar b_{a'}(\mathbf{0}).
+\end{equation}
+For each target $c$, fix a vector $r_c\in[-1,1]^M$ of sensitivities
+$r_{c,a}$ to earlier inputs and a unit vector $l_c\in\R^D$ selecting a
+direction of current drive. Their projections give the pairing signal
+$\phi_{c,n}$ for $w_c$.
+\begin{equation}\label{eq:phi}
+ \phi_{c,n}=(r_c\tr e_n)(l_c\tr f_n)
+ =\sum_{a,a'=1}^{M}r_{c,a}\,e_{a,n}\,(l_c\tr\bar b_{a'}(\mathbf{0}))\,p_{a',n}.
+\end{equation}
+If $e_n=0$, then $\phi_{c,n}=0$ even with simultaneous inputs. Now take two isolated pulses with an initially empty trace.
+The first arrives on $a$ in bin $n$ and the second on $a'$ after a delay
+of $L\geq1$ bins. At the second pulse,
+\begin{equation}\label{eq:pair}
+ \phi_{c,n+L}=p_{a,n}p_{a',n+L}\,
+ e^{-L\Delta/\tau_e} r_{c,a}(l_c\tr\bar b_{a'}(\mathbf{0})).
+\end{equation}
+Evaluate this rule for every target $c$. The fixed factors $r_{c,a}$ and
+$l_c\tr\bar b_{a'}(\mathbf{0})$ allow either sign even if $c$ differs from $a$ and $a'$.
+They stay fixed throughout learning. The gate below uses the activity
+just before the current pulse.
+
+\clearpage
+\subsection{State-dependent susceptibility}
+The slow scalar state $z_n$ describes fluctuations in susceptibility with
+unit stationary variance and memory time $\tau_z$. Write
+$\alpha_z=\alpha(\tau_z)$ and let $\xi_n$ be independent standard Gaussian
+noise. The logistic function $\sigma(v)=(1+e^{-v})^{-1}$ limits the
+susceptibility gate $G_{c,n}$ to the interval $(0,1)$. Its parameters are
+offset $\theta_c$, activity weights $\boldsymbol{\kappa}_c\in\R^D$ and slow-state coefficient
+$\psi_c$.
+\begin{align}
+ z_{n+1}&=\alpha_z z_n+\sqrt{1-\alpha_z^2}\,\xi_n,
+ \qquad \xi_n\sim\mathcal N(0,1), \label{eq:z}\\
+ G_{c,n}&=\sigma(\theta_c+\boldsymbol{\kappa}_c\tr x_n+\psi_c z_n).
+ \label{eq:G}
+\end{align}
+When $x_n=0$, $z_n=0$ and $\theta_c=0$,
+the gate is $0.5$. The gate scales the effect of pairing without changing
+its sign.
+
+\subsection{Bounded changes and forgetting}
+Write $w_{c,n}$ for the weight of input $c$ at the start of bin $n$. Before each update it decays
+to $\widetilde w_{c,n}$ with time constant $\tau_w$. For a scalar $v$,
+write $[v]_+=\max(v,0)$. The nonnegative coefficients $\delta_c^+$ and
+$\delta_c^-$ scale positive and negative pairing signals. The signed
+fractional update $J_{c,n}$ determines the next weight $w_{c,n+1}$.
+\begin{align}
+ J_{c,n}&=\tanh\!\left(G_{c,n}
+  \left\{\delta_c^+[\phi_{c,n}]_+-\delta_c^-[-\phi_{c,n}]_+\right\}\right),
+ \qquad \widetilde w_{c,n}=\alpha(\tau_w)w_{c,n},\label{eq:J}\\
+ w_{c,n+1}&=(1-|J_{c,n}|)\widetilde w_{c,n}+J_{c,n}.\label{eq:w}
+\end{align}
+The updated weight moves a fraction $|J_{c,n}|$ from its decayed value
+toward $+1$ or $-1$ according to the sign of the update. A weight that
+starts in $[-1,1]$ stays in that interval. The weight increment from
+pairing first affects the input map in bin $n+1$.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}
+ \node[box] (a) at (0,0) {Earlier drive\\$r_c\tr e_n$};
+ \node[box] (b) at (0,-1.35) {Present drive\\$l_c\tr f_n$};
+ \node[main] (c) at (3.3,-.675) {Pair product\\$\phi_{c,n}$};
+ \node[slow] (d) at (6.7,0) {Susceptibility\\$G_{c,n}(x_n,z_n)$};
+ \node[main] (e) at (6.7,-1.35) {Signed update\\$J_{c,n}$};
+ \node[slow] (f) at (10.35,0) {Decayed weight\\$\widetilde w_{c,n}$};
+ \node[slow] (g) at (10.35,-1.35) {New weight\\$w_{c,n+1}$};
+ \draw[flow] (a.east)--([yshift=2.5mm]c.west);
+ \draw[flow] (b.east)--([yshift=-2.5mm]c.west);
+ \draw[flow] (c.east)--(e.west);
+ \draw[flow] (d)--(e);
+ \draw[flow] (e)--(g);
+ \draw[flow] (f)--(g);
+\end{tikzpicture}
+\caption{Pair contributions add before the state gate and nonlinear weight update.}
+\label{fig:plastic}
+\end{figure}
+
+
+
+
+%======================================================================
+\subsection{Initial conditions and memory}
+Start with zero vectors $x_0,h_0,e_0,\mathbf{w}_0$,
+$R_{i,0}=0$, $d_{a,0}=1$, and $z_0\sim\mathcal N(0,1)$. Use
+independent noise draws. Let $t$ be a pulse-free duration spanning
+$t/\Delta$ whole bins and $\operatorname{Corr}$ denote correlation.
+\begin{equation}\label{eq:rest}
+ w_{c,n+t/\Delta}=e^{-t/\tau_w}w_{c,n},\qquad
+ \operatorname{Corr}(z_{n+t/\Delta},z_n)=e^{-t/\tau_z}.
+\end{equation}
+At the defaults, after two seconds without pulses the trace retains $e^{-100}$
+of its value and a weight retains $e^{-2/300}\simeq99.3\%$. Other pulses
+can still update an unstimulated channel. Setting
+$\delta_c^\pm=0$ for all inputs with $\mathbf{w}_0=0$ keeps $B=B_0$ throughout.
+
+\paragraph{Order within a bin.}
+Draw spikes using $x_n$ and $R_{i,n}$, then update $R_{i,n+1}$.
+For each channel, compute $p_{a,n}$ from $u_{a,n}$ and $d_{a,n}$ before
+updating availability $d_{a,n+1}$ and both filters $h_{aj,n+1}$.
+Compute $x_{n+1}$ using $h_{n+1}$ and $\mathbf{w}_n$. Update
+$\mathbf{w}_{n+1}$ using $p_n$ and the \emph{old} $e_n,x_n,z_n,\mathbf{w}_n$,
+then advance $e_{n+1}$ and $z_{n+1}$. Without stimulation from the start,
+only $x_n$ and refractory histories are needed to generate spikes.
+
+\clearpage
+\section{Numerical specification of one synthetic organoid}
+\label{sec:defaults}
+
+\subsection{Fixed parameters}
+Let $\zeta$ measure alignment with the target neuron's row of $C$.
+
+\begin{table}[ht]
+\centering\small
+\caption{Illustrative values and fixed draws for one synthetic organoid.}
+\label{tab:defaults}
+\renewcommand{\arraystretch}{1.04}
+\begin{tabularx}{\linewidth}{@{}l Y l@{}}
+\toprule
+Symbols & Meaning & Starting values\\
+\midrule
+$\Delta,\ \zeta$ & Bin width, target alignment & $1\unit{ms},\ 0.6$\\
+$N,M,D$ & Interface neurons, input channels, latent modes & $200,20,6$\\
+$K,\rho_g$ & Weights per input, maximum gain change & $1,0.10$\\
+$u_{a,n}$ & External command per channel per bin & $0$ or $1$\\
+$g_a,U_a,\tau_D$ & Fixed gain, depletion per pulse, recovery & $1,0.2,200\unit{ms}$\\
+$\tau_1,\tau_2$ & Fast and slow input time constants & $5,\ 50\unit{ms}$\\
+$\omega_{a1},\omega_{a2}$ & Component weights & $0.7,\ 0.3$\\
+$A$ & Fixed recurrence & Eq.~\eqref{eq:Adefault}\\
+$Q,C_i$ & Noise covariance and observation row & Eq.~\eqref{eq:C}\\
+$b_{aj}, B_0$ & Input directions and baseline map & Eq.~\eqref{eq:target}, Section~\ref{sec:filters}\\
+$l_c$ & Direction of current drive for pairing & Uniform unit vector in $\R^D$\\
+$r_{c,a}$ & Sensitivity to earlier input & Uniform on $[-1,1]$\\
+$\beta_i,\gamma_i,\tau_R$ & Log baseline, suppression, history time & $\ln 3,1.5,15\unit{ms}$\\
+$\lambda_{\rm ref},\eta_{\min},\eta_{\max}$ & Reference intensity and log limits & $1\unit{Hz},-8,6$\\
+$\tau_e,\delta_c^+,\delta_c^-$ & Trace time and signed update scales & $20\unit{ms},0.1,0.1$\\
+$\theta_c,\boldsymbol{\kappa}_c,\psi_c$ & Offset, activity and slow-state weights & $0,0.5l_c,0.5$\\
+$\tau_w,\tau_z$ & Weight decay and slow-state memory & $5\unit{min},2\unit{h}$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Fixed matrices and random directions}
+In the block diagonal matrix below, mode 2 drives mode 1. The other four modes decay independently. The matrix satisfies Eq.~\eqref{eq:nonnormal}.
+\begin{equation}\label{eq:Adefault}
+ A=\operatorname{diag}\left(
+ \begin{bmatrix}0.99&0.04\\0&0.99\end{bmatrix},
+ 0.94,0.935,0.93,0.925\right).
+\end{equation}
+Let $u_\star=(1,0,\ldots,0)\tr$ select mode 1. Draw $l_c$ and $r_{c,a}$ independently
+as in Table~\ref{tab:defaults}. Keep all directions and sensitivities fixed.
+
+For a unit vector $d$, draw a standard Gaussian vector $v$ in $\R^D$.
+With $\|\cdot\|_2$ denoting Euclidean length, define a random unit direction
+$\mathcal D(d)$ perpendicular to $d$ by
+\begin{equation}
+ \mathcal D(d)=\frac{v-d(d\tr v)}{\|v-d(d\tr v)\|_2},
+ \qquad v\sim\mathcal N(0,I_D).
+ \label{eq:directions}
+\end{equation}
+Draw $t_i=\mathcal D(u_\star)$ independently per neuron. Set
+\begin{equation}\label{eq:C}
+ Q=0.06^2 I_D,\qquad C_i=0.6u_\star\tr+1.2t_i\tr .
+\end{equation}
+Let $\widehat c_a$ point along $C_a\tr$ with unit length. For each filter,
+use a fresh perpendicular draw with $0<\zeta\leq1$.
+\begin{equation}
+ \widehat c_a=\frac{C_a\tr}{\|C_a\|_2},\qquad
+ b_{aj}=\zeta\widehat c_a+\sqrt{1-\zeta^2}\,\mathcal D(\widehat c_a).
+ \label{eq:target}
+\end{equation}
+Then $C_a b_{aj}=\zeta\|C_a\|_2$. Section~\ref{sec:bounds} bounds the response after learning.
+
+\clearpage
+\section{Predictions and limits of the model}
+\subsection{What counts as a burst?}
+A burst is an observed concentration of spikes across neurons. V5 imposes
+no onset time or duration. Spontaneous and evoked activity follow the same recurrence. The latent dynamics have no collective threshold or recovery period.
+
+Appendix~\ref{app:examples} shows a sample trace. A test against recordings
+would compare event rates, durations, intervals and the fraction of
+participating neurons using the same event definition in both data sets.
+
+\subsection{What stays fixed?}\label{sec:bounds}
+With $\rho_g=0.10$ and $|w_a|\leq1$, each multiplier is positive.
+For the target neuron, Eq.~\eqref{eq:target} gives
+\begin{equation}
+ 0.90\le m_a\le1.10,\qquad
+ C_a B_{aj}(\mathbf{w})=m_a\omega_{aj}\zeta\|C_a\|_2>0 .
+ \label{eq:bound}
+\end{equation}
+For an isolated pulse at fixed weights, learning preserves the shape and
+sign of the shared log drive response. With multiple inputs, the mixture
+can change.
+The input-free covariance in Eq.~\eqref{eq:cov} is independent of $\mathbf{w}$.
+
+\subsection{What does the literature support?}
+Pathway-specific changes occur in cortical cultures~\cite{jimbo} and human
+organoids show input-specific plasticity~\cite{alam}. Robbins et al.~\cite{robbins}
+used sequential pairs for adaptive stimulation. That design leaves the
+cellular learning rule open. Gurnani et al.~\cite{gurnani} modeled learning
+with fixed recurrence and plastic inputs in a motor circuit.
+
+Many synaptic models pair pre- and postsynaptic spikes~\cite{pfister}.
+V5 pairs external pulses as a population-level approximation.
+
+\begingroup
+\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\bibitem{jimbo} Y. Jimbo, T. Tateno and H. P. Robinson (1999).
+\href{https://doi.org/10.1016/S0006-3495(99)77234-6}{Simultaneous induction of pathway-specific potentiation and depression in networks of cortical neurons}.
+\emph{Biophysical Journal} \textbf{76}, 670--678.
+\bibitem{alam} D.-M. Alam El Din et al. (2025).
+\href{https://doi.org/10.1038/s42003-025-08632-5}{Human neural organoid microphysiological systems show the building blocks necessary for basic learning and memory}.
+\emph{Communications Biology} \textbf{8}, 1237.
+\bibitem{robbins} A. Robbins et al. (2026).
+\href{https://doi.org/10.1016/j.celrep.2026.116984}{Goal-directed learning in cortical organoids}.
+\emph{Cell Reports} \textbf{45}, 116984.
+\bibitem{gurnani} H. Gurnani, W. Liu and B. W. Brunton (2026).
+\href{https://doi.org/10.7554/eLife.111322.1}{Feedback control of recurrent circuits imposes dynamical constraints on learning}.
+\emph{eLife} \textbf{15}, RP111322, reviewed preprint v1.
+\bibitem{pfister} J.-P. Pfister and W. Gerstner (2006).
+\href{https://doi.org/10.1523/JNEUROSCI.1425-06.2006}{Triplets of spikes in a model of spike timing-dependent plasticity}.
+\emph{Journal of Neuroscience} \textbf{26}, 9673--9682.
+\bibitem{mago} A. Mag\'o et al. (2020).
+\href{https://doi.org/10.1523/JNEUROSCI.2071-19.2020}{Synaptic plasticity depends on the fine-scale input pattern in thin dendrites of CA1 pyramidal neurons}.
+\emph{Journal of Neuroscience} \textbf{40}, 2593--2605.
+\bibitem{murphy} B. K. Murphy and K. D. Miller (2009).
+\href{https://doi.org/10.1016/j.neuron.2009.02.005}{Balanced amplification: a new mechanism of selective amplification of neural activity patterns}.
+\emph{Neuron} \textbf{61}, 635--648.
+\bibitem{hennequin} G. Hennequin, T. P. Vogels and W. Gerstner (2012).
+\href{https://doi.org/10.1103/PhysRevE.86.011909}{Non-normal amplification in random balanced neuronal networks}.
+\emph{Physical Review E} \textbf{86}, 011909.
+\end{thebibliography}
+\endgroup
+\clearpage
+\appendix
+\addtocontents{toc}{\protect\setcounter{tocdepth}{1}}
+\section{Numerical examples and simulation}\label{app:examples}
+\subsection{Transient growth in the absence of noise}
+To isolate the dynamics in Eq.~\eqref{eq:Adefault}, turn off noise and input
+and start with one unit in mode 2. All other modes start at zero. After
+$n\geq1$ bins the two active modes have amplitudes
+\begin{equation}
+ x_{2,n}=0.99^n,\qquad x_{1,n}=0.04\,n\,0.99^{n-1}.
+\end{equation}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=.022cm,y=1.30cm,font=\footnotesize]
+ \foreach \y in {0,0.5,1,1.5} {
+   \draw[black!14] (0,\y)--(500,\y);
+   \node[left] at (0,\y) {\y};}
+ \draw[black!60] (0,1.65)--(0,0)--(500,0);
+ \foreach \x in {0,100,...,500}
+    \draw (\x,0) -- ++(0,-.045) node[below]{\x};
+ \node[rotate=90] at (-42,.8) {Amplitude};
+ \node at (250,-.58) {Time (ms)};
+ \draw[blue!70!black,thick] plot coordinates {(0,0.0000) (5,0.1921) (10,0.3654) (15,0.5212) (20,0.6609) (25,0.7857) (30,0.8966) (35,0.9948) (40,1.0812) (45,1.1567) (50,1.2222) (55,1.2786) (60,1.3264) (65,1.3666) (70,1.3995) (75,1.4260) (80,1.4465) (85,1.4616) (90,1.4718) (95,1.4774) (100,1.4789) (105,1.4768) (110,1.4713) (115,1.4627) (120,1.4515) (125,1.4379) (130,1.4221) (135,1.4045) (140,1.3851) (145,1.3643) (150,1.3421) (155,1.3189) (160,1.2947) (165,1.2697) (170,1.2441) (175,1.2179) (180,1.1913) (185,1.1644) (190,1.1373) (195,1.1100) (200,1.0827) (205,1.0553) (210,1.0281) (215,1.0010) (220,0.9741) (225,0.9474) (230,0.9210) (235,0.8949) (240,0.8691) (245,0.8437) (250,0.8188) (255,0.7942) (260,0.7701) (265,0.7464) (270,0.7233) (275,0.7005) (280,0.6783) (285,0.6566) (290,0.6354) (295,0.6147) (300,0.5944) (305,0.5747) (310,0.5555) (315,0.5368) (320,0.5186) (325,0.5009) (330,0.4837) (335,0.4669) (340,0.4507) (345,0.4349) (350,0.4196) (355,0.4047) (360,0.3903) (365,0.3763) (370,0.3628) (375,0.3497) (380,0.3370) (385,0.3247) (390,0.3128) (395,0.3012) (400,0.2901) (405,0.2793) (410,0.2689) (415,0.2589) (420,0.2491) (425,0.2398) (430,0.2307) (435,0.2219) (440,0.2135) (445,0.2053) (450,0.1975) (455,0.1899) (460,0.1825) (465,0.1755) (470,0.1687) (475,0.1621) (480,0.1558) (485,0.1497) (490,0.1438) (495,0.1382) (500,0.1327)};
+ \draw[orange!70!black,dashed,thick] plot coordinates {(0,1.0000) (5,0.9510) (10,0.9044) (15,0.8601) (20,0.8179) (25,0.7778) (30,0.7397) (35,0.7034) (40,0.6690) (45,0.6362) (50,0.6050) (55,0.5754) (60,0.5472) (65,0.5203) (70,0.4948) (75,0.4706) (80,0.4475) (85,0.4256) (90,0.4047) (95,0.3849) (100,0.3660) (105,0.3481) (110,0.3310) (115,0.3148) (120,0.2994) (125,0.2847) (130,0.2708) (135,0.2575) (140,0.2449) (145,0.2329) (150,0.2215) (155,0.2106) (160,0.2003) (165,0.1905) (170,0.1811) (175,0.1722) (180,0.1638) (185,0.1558) (190,0.1481) (195,0.1409) (200,0.1340) (205,0.1274) (210,0.1212) (215,0.1152) (220,0.1096) (225,0.1042) (230,0.0991) (235,0.0942) (240,0.0896) (245,0.0852) (250,0.0811) (255,0.0771) (260,0.0733) (265,0.0697) (270,0.0663) (275,0.0630) (280,0.0600) (285,0.0570) (290,0.0542) (295,0.0516) (300,0.0490) (305,0.0466) (310,0.0444) (315,0.0422) (320,0.0401) (325,0.0381) (330,0.0363) (335,0.0345) (340,0.0328) (345,0.0312) (350,0.0297) (355,0.0282) (360,0.0268) (365,0.0255) (370,0.0243) (375,0.0231) (380,0.0219) (385,0.0209) (390,0.0198) (395,0.0189) (400,0.0180) (405,0.0171) (410,0.0162) (415,0.0154) (420,0.0147) (425,0.0140) (430,0.0133) (435,0.0126) (440,0.0120) (445,0.0114) (450,0.0109) (455,0.0103) (460,0.0098) (465,0.0093) (470,0.0089) (475,0.0084) (480,0.0080) (485,0.0076) (490,0.0073) (495,0.0069) (500,0.0066)};
+ \node[blue!70!black] at (286,1.10) {Mode 1};
+ \node[orange!70!black] at (145,.50) {Mode 2};
+\end{tikzpicture}
+\caption{Mode 2 decays immediately. Mode 1 reaches 1.48 at about
+100 ms and falls to 0.13 by 500 ms.}
+\end{figure}
+
+\subsection{Spontaneous population activity without stimulation}
+Starting from the defaults in Section~\ref{sec:defaults}, we simulated
+200 neurons for 11 s with all commands off. The filters, pulse trace and
+all 20 plastic weights stay zero. After a 1 s warm-up we counted spikes
+across neurons in 200 consecutive 50 ms windows.
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1.1cm,y=.018cm,font=\footnotesize]
+ \foreach \y in {0,40,80,120} {
+    \draw[black!14] (0,\y)--(10,\y);
+    \node[left] at (0,\y) {\y};}
+ \draw[black!60] (0,120)--(0,0)--(10,0);
+ \foreach \x in {0,1,...,10}
+   \draw (\x,0) -- ++(0,-3) node[below]{\x};
+ \node[rotate=90] at (-.9,60) {Spikes / 50 ms};
+ \node at (5,-40) {Time after warm-up (s)};
+ % Bernoulli population counts from verify_organoid_modelV5.py, no smoothing.
+ \draw[teal!65!black,semithick,line join=round] plot coordinates {
+(0.025,56) (0.075,64) (0.125,40) (0.175,25) (0.225,8) (0.275,12) (0.325,21) (0.375,22)
+(0.425,40) (0.475,60) (0.525,71) (0.575,95) (0.625,96) (0.675,115) (0.725,93) (0.775,72)
+(0.825,32) (0.875,38) (0.925,26) (0.975,30) (1.025,15) (1.075,23) (1.125,37) (1.175,42)
+(1.225,88) (1.275,55) (1.325,48) (1.375,38) (1.425,13) (1.475,16) (1.525,13) (1.575,16)
+(1.625,20) (1.675,18) (1.725,12) (1.775,19) (1.825,10) (1.875,22) (1.925,48) (1.975,55)
+(2.025,43) (2.075,12) (2.125,20) (2.175,24) (2.225,24) (2.275,20) (2.325,45) (2.375,60)
+(2.425,74) (2.475,40) (2.525,46) (2.575,59) (2.625,37) (2.675,31) (2.725,53) (2.775,52)
+(2.825,68) (2.875,86) (2.925,80) (2.975,52) (3.025,39) (3.075,33) (3.125,26) (3.175,24)
+(3.225,43) (3.275,54) (3.325,39) (3.375,20) (3.425,29) (3.475,35) (3.525,16) (3.575,18)
+(3.625,18) (3.675,24) (3.725,16) (3.775,35) (3.825,15) (3.875,29) (3.925,17) (3.975,22)
+(4.025,23) (4.075,24) (4.125,46) (4.175,47) (4.225,97) (4.275,73) (4.325,44) (4.375,36)
+(4.425,14) (4.475,9) (4.525,7) (4.575,15) (4.625,5) (4.675,8) (4.725,12) (4.775,15)
+(4.825,17) (4.875,27) (4.925,47) (4.975,61) (5.025,58) (5.075,58) (5.125,32) (5.175,25)
+(5.225,15) (5.275,9) (5.325,10) (5.375,14) (5.425,11) (5.475,22) (5.525,47) (5.575,90)
+(5.625,60) (5.675,61) (5.725,46) (5.775,19) (5.825,28) (5.875,34) (5.925,42) (5.975,34)
+(6.025,31) (6.075,46) (6.125,29) (6.175,17) (6.225,14) (6.275,37) (6.325,42) (6.375,49)
+(6.425,56) (6.475,77) (6.525,81) (6.575,63) (6.625,49) (6.675,32) (6.725,17) (6.775,15)
+(6.825,11) (6.875,9) (6.925,6) (6.975,8) (7.025,13) (7.075,47) (7.125,77) (7.175,85)
+(7.225,74) (7.275,69) (7.325,44) (7.375,20) (7.425,10) (7.475,29) (7.525,25) (7.575,15)
+(7.625,19) (7.675,20) (7.725,33) (7.775,34) (7.825,27) (7.875,30) (7.925,24) (7.975,23)
+(8.025,22) (8.075,32) (8.125,28) (8.175,14) (8.225,21) (8.275,23) (8.325,17) (8.375,9)
+(8.425,14) (8.475,11) (8.525,9) (8.575,8) (8.625,10) (8.675,9) (8.725,15) (8.775,29)
+(8.825,19) (8.875,33) (8.925,31) (8.975,24) (9.025,27) (9.075,20) (9.125,23) (9.175,11)
+(9.225,9) (9.275,14) (9.325,11) (9.375,10) (9.425,14) (9.475,30) (9.525,25) (9.575,47)
+(9.625,38) (9.675,35) (9.725,34) (9.775,43) (9.825,37) (9.875,19) (9.925,21) (9.975,19)
+ };
+\end{tikzpicture}
+\caption{The population produced 5 to 115 spikes per window, averaging
+33.6. Peaks alone do not establish realistic burst statistics.}
+\end{figure}
+
+\subsection{How large a change does one pair produce?}
+We repeated the same warm-up, then pulsed channel 3 at $n=1000$
+and channel 5 at $n=1010$ (10 ms later). Both had unit effective drive.
+For the unstimulated channel 7, the simulation gave $\phi_{7,1010}\simeq0.00779017$ and
+$G_{7,1010}\simeq0.347776$. Its weight started at zero, so
+\begin{equation}
+ w_{7,1011}=\tanh(0.1\,G_{7,1010}\phi_{7,1010})\simeq0.000270924,
+ \qquad m_{7,1011}\simeq1.00002709 .
+ \label{eq:demoGain}
+\end{equation}
+Both column norms for input 7 rose by $0.00271\%$. Across all 20 inputs,
+11 gains increased and 9 decreased in this realization.
+
+\smallskip
+{\footnotesize\noindent\textbf{Reproducibility.} Python 3.13 \texttt{random.Random} seeds are
+2026 for $C$, 2027 for $\varepsilon_n$, 2028 for Bernoulli draws, 2029 for $B_0$,
+2030 for $l_c$ and $r_{c,a}$, and 2031 for $z_0$ and $\xi_n$.
+Run \texttt{python3 docs/verify\_organoid\_modelV5.py}.\par}
+
+\clearpage
+\section{How many plastic weights does one input need?}\label{app:choices}
+\subsection{Counting the adjustable quantities}
+Each input neuron has two columns in $B$, one for each time filter.
+For $D=6$ latent modes these columns contain $2D=12$ entries. A single
+weight can scale all twelve. A larger $K$ can give parts of that response
+separate weights.
+
+Let $W$ denote the table of adjustable weights, one row per input and
+one column per adjustable quantity. The entry $W_{ak}$ belongs to input
+$a$ and parameter $k=1,\ldots,K$. With $M$ input neurons, the count is
+\begin{equation}
+ W\in\R^{M\times K},\qquad
+ \text{number of plastic weights}=M K,\qquad W_{a1}=w_a\quad(K=1).
+\end{equation}
+The number of pulses in a training pattern is a separate choice. The
+same two-pulse pattern can be used for every row of Table~\ref{tab:choices}.
+
+\begin{table}[ht]
+\centering\small
+\caption{Possible choices for $M=20$ inputs and $D=6$ latent modes.
+Counts include only quantities that change through learning.}
+\label{tab:choices}
+\renewcommand{\arraystretch}{1.28}
+\begin{tabularx}{\linewidth}{@{}l r Y@{}}
+\toprule
+$K$ per input & Total & What can change for one input?\\
+\midrule
+$0$ & 0 & Nothing. A fixed input map provides a baseline.\\
+\textbf{1 (V5)} & \textbf{20} & One gain scales the fast and slow columns together.\\
+$2$ & 40 & Separate gains scale the fast and slow columns. Their relative contributions can change.\\
+$D=6$ & 120 & One gain per latent mode, shared by both filters. The input can recruit a different mixture of modes.\\
+$2D=12$ & 240 & Each entry of the two columns can change independently.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Why start with one gain?}
+One gain lets each input neuron learn its own response strength. For
+example, if input 7 gains $5\%$ relative to baseline, the model multiplies
+both filter columns by $1.05$. Their relative contribution stays fixed. If learning changes the fast and slow contributions differently,
+two gains per channel would be the simplest extension. A change in the
+relative drive to individual modes would motivate separate mode gains.
+These predictions concern the latent drive before the nonlinear spike
+generation step.
+
+\subsection{How does this compare with four shared weights?}
+An alternative is to learn a few patterns across the entire input map.
+Let $H$ count these patterns. For pattern $h=1,\ldots,H$, let $T_h$ be
+a fixed rank-one $D\times 2M$ matrix and $v_h$ its adjustable scalar weight.
+\begin{equation}
+ B=B_0+\sum_{h=1}^H v_h T_h .
+\end{equation}
+With $H=4$ the entire network has four adjustable weights. Each can
+affect many channels. With $K=1$, V5 gives each of the 20 channels its
+own weight. Correlated changes arise when the same pair updates several
+weights. Neither count has been inferred from organoid recordings.
+\end{document}
