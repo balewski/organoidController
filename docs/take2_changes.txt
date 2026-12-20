@@ -1,0 +1,79 @@
+Changes for take 2 (relative to take1 = tmp/2026_P006640_w0_1Hz_r1_V5rl_take1, commit 27c004a)
+List kept during the discussion with the PI, started 2026-12-20.  Nothing here is implemented yet.
+Item numbers are kept as they were given; item 1 was scrapped (see the end).
+Read window, plant step and pole are those of take1: 200 ms, 20 ms, half-length 0.5 m.
+
+DECIDED BY THE PI
+
+2. Decoder normalized by the population rate, no free parameter in the normalization.
+   f1, f2 are the input (encoder) rates, r1, r2 the output (decoder) rates.
+       output = (r1 - r2)/(1 + f_avr)
+   f_avr = average rate in Hz over all neurons, in the same read window (200 ms) used for r1 and r2
+   (confirmed by the PI).  r1, r2 in Hz.
+   Purpose: remove the common gain that a burst puts on both decoder counts.
+   Notes: in V5 rates are exp(beta + C x), so a burst multiplies both decoder rates and a ratio is the
+   natural statistic.  Idle numbers: f_avr about 1.3 Hz between bursts, about 14 Hz in a 200 ms window
+   that holds a burst, so a burst window is weighted about 6x less.  Size of the benefit is not known:
+   take1 did not measure how much of the decoder noise comes from bursts.
+   One gain from output to force (N) remains and replaces the take1 decode normalization; see point a.
+   In take 2 keep track of average organoid rate so we can inspect if burtsing affects the controll of the pendulum.
+
+4. Three reference controllers (final form, PI 2026-12-20).  Model V5 is not changed.
+   Quantities, all per controller time step t (= read window, 200 ms):
+       f1, f2          number of pulses injected into the input units S1, S2
+       f1free, f2free  number of spikes recorded on S1, S2
+       F_avr           average rate in Hz over all neurons, as in item 2
+       f1n = f1 + f1free,   f2n = f2 + f2free          (noisy input counts)
+       s = (f1n - f2n)/(1 + F_avr)                     (noisy input signal)
+   a) P on the measured angle:   F = A*theta.  No organoid, no noise.  Ceiling for control from the angle.
+   b) noisy P:                   F = A*s[t]
+   c) noisy PD:                  F = A*s[t] + B*(s[t] - s[t-1])
+   What to do:
+     - (a): plant only, scan A.
+     - (b), (c): the organoid runs in the loop and receives the encoder pulses as in the organoid runs,
+       with fixed input gains and no training patterns.  The force comes from s, not from the decoders.
+       Scan A (and B for c), report the best.
+     - Same plant, start, pause and cycle rules, and the same numbers of copies as the organoid runs.
+       Report Q90 per cycle next to the random controller and the organoid conditions.
+   Purpose: s is the input as it would be read if every injected pulse were recorded as one spike of
+   the stimulated unit, on top of that unit's own spiking.  If the noisy PD is bad, the signal is already
+   lost at the input at this noise level.  If the trained organoid cannot reach the noisy P, the path
+   through the organoid makes control worse.
+   Notes:
+     - Sign in the denominator: (1 + F_avr), as in item 2 (the PI's message had "1 - F_avr", read as a typo).
+     - Not a strict limit for the organoid: the organoid receives the clean pulses, and its readout has
+       the noise of the decoder units, not of S1 and S2.  The strict limit is (a).
+     - Rough estimate at a 0.1 rad tilt per 200 ms window: noisy input, difference about 0.6 pulses against
+       noise about 0.9; untrained decoders, about 1 spike against about 2.  So the two should be of similar
+       quality, the reference somewhat ahead.  Nothing was run for this estimate.
+     - F_avr grows with the pulse rate, hence with the tilt: s is compressed a little at large angles.
+     - Dropped: the earlier variants from the recorded spikes of S1, S2 alone, and from the delivered
+       pulse counts alone.
+
+PROPOSED BY THE PI, UNDER DISCUSSION
+
+3. Start every episode almost balanced: theta = x = x' = 0, only a small random theta'.
+   (take1: all four variables uniform in +-0.05, the Gym reset.)
+   Purpose: longer episodes for a weak proportional controller, less spread of episode length that
+   has nothing to do with the organoid, so a cleaner reward for the selection rule.
+   Notes: the start angle is the main part of the take1 start disturbance (the start velocity counts
+   about 4x less).  Rough estimate: decoder count noise disturbs the pole about as much as the take1
+   start does, so the gain is modest (1-2 s per episode) unless the noise is reduced.
+   The organoid still cannot hold the pole from any start: its slope is half of what is needed and it
+   senses the angle only.  All controllers, also the random one, last longer; re-measure the reference.
+
+OPEN (not decided)
+
+a. Force gain: with item 2 the take1 decode normalization (16 counts) no longer applies.  One gain from the
+   normalized output to the force has to be scanned, as the normalization was in take1 (PI agrees).
+   Also: normalize each window before or after the smoothing over windows (proposal: before).
+b. Random controller and both proficiency thresholds must be re-measured with the take 2 settings.
+
+SCRAPPED BY THE PI
+
+1. Time step x4 (read window 800 ms, plant step 80 ms) and pendulum x16 longer.  Scrapped 2026-12-20.
+   Reason: the only memory of the fitted network that could carry the previous controller step is the
+   slow latent pair (861 ms, 0.29 Hz).  With 200 ms windows it spans about 4 controller steps, with
+   800 ms windows about 1.  The longer step would have halved the count noise but removed the room for
+   any dependence on the change of the angle.
+   The points that followed from it (cycle length, pause, weight decay and rest, start velocities) are dropped.
