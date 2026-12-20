@@ -1,0 +1,1059 @@
+% Standalone source. Build the model document first (docs/buildTex.sh 2),
+% then this one (docs/buildTex.sh 4). Cross-references to the model document
+% are read from tmp/organoid_modelV5.aux and print as ?? when it is missing.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,enumitem,tabularx,microtype}
+\usepackage{xr-hyper}
+\usepackage[hidelinks]{hyperref}
+\externaldocument[M-]{tmp/organoid_modelV5}[organoid_modelV5.pdf]
+\hypersetup{pdftitle={Training a V5 Organoid to Control a Plant},
+ pdfauthor={PI Jan Balewski and Frontier Labs AIs},
+ pdfsubject={Decisions, suitability of the idle network, tools}}
+\setlength{\emergencystretch}{3em}
+\setlength{\intextsep}{10pt}
+\setcounter{tocdepth}{2}
+\makeatletter
+\renewcommand*\l@section[2]{\@dottedtocline{1}{0em}{1.5em}{\bfseries #1}{#2}}
+\makeatother
+\raggedbottom
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\tr}{^{\mathsf T}}
+\newcommand{\Meq}[1]{V5~Eq.~(\ref{M-#1})}
+\newcommand{\Msec}[1]{V5~Section~\ref{M-#1}}
+\newcommand{\pre}{^{\rm pre}}
+\newcommand{\ear}{^{\rm e}}
+\newcommand{\lat}{^{\rm l}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\title{\vspace{-24pt}\textbf{Training a V5 Organoid\\to Control a Plant}\\[4pt]
+ \large Decisions, suitability of the idle network, and tools --- take 1}
+\author{PI Jan Balewski\\
+ \small NERSC, Lawrence Berkeley National Laboratory\\
+ \small Berkeley, CA 94720, USA
+ \and
+ Frontier Labs AIs\\
+ \small Intelligence level: Winter 2026}
+\date{\vspace{-6pt}December 20, 2026}
+
+\begin{document}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\maketitle
+\vspace{-20pt}
+\begin{abstract}
+Robbins et al.~\cite{robbins} trained cortical organoids to balance a pole
+by choosing training pulses with reinforcement learning. We test whether
+that method is sound by applying it to a synthetic organoid: the model of
+\cite{v5}, called V5 below, with the idle values fitted to recording P006640
+\cite{fit}. This document records the decisions, defines each step in
+equations, and lists the tools as they are built.
+
+The first step asks whether the idle network can carry a controller at all.
+We simulate single pulses on every unit and measure the evoked response with
+the paper's connectivity measures. Two numbers summarize suitability: how
+many encoder and decoder assignments pass the paper's selection rules, and
+how far one pulse shifts the difference of two decoder counts. The second
+step closes the loop with a cartpole and trains the organoid with the rule of
+the paper. Appendix~\ref{app:results} holds the stimulation results for
+P006640 and Appendix~\ref{app:training} the closed-loop and training results.
+In short: the method works on this organoid, the effect is small, and
+selection by reinforcement learning beats random choice of the same patterns
+in 34 of 36 synthetic organoids.
+\end{abstract}
+{\fontsize{9.7}{11.1}\selectfont\setlength{\parskip}{0pt}\tableofcontents}
+
+%======================================================================
+\clearpage
+\section{What has been decided?}\label{sec:decisions}
+\begin{table}[ht]
+\centering\small
+\caption{Decisions of the PI, in the order they were taken.}
+\label{tab:decisions}
+\begin{tabularx}{\linewidth}{@{}clY@{}}
+\toprule
+ & Topic & Decision\\
+\midrule
+1 & Purpose & Check that the method of \cite{robbins} is sound. Equal numbers are not required. The paper is a guide and we may diverge from it.\\
+2 & Organoid & Model V5 with $A$, $C$, $\beta$, $\gamma$ from the idle fit \cite{fit}: $N=110$ units, $D=4$ modes. No refit with $D=6$ now.\\
+3 & Plant & The cartpole of the paper. Its physical parameters may be adjusted.\\
+4 & Goal & Show that the trained organoid keeps the pole up longer than a random controller.\\
+5 & Stimulation data & None exist for P006640. The input scale $\chi$, the alignment $\zeta$ and the unit roles come from simulated stimulation (Sections~\ref{sec:stim} and~\ref{sec:suit}).\\
+6 & Candidates & Units are ranked by firing rate in the synthetic organoid. Spike amplitude is not used, because the model generates none.\\
+7 & Paper against script & Where the text of \cite{robbins} and its released script \cite{zenodo} disagree, we take what suits the model.\\
+8 & Pulse pairs & Training pairs are $5\unit{ms}$ apart.\\
+9 & Organoids & One synthetic organoid first. Later ones can come from fits of other time slices of the recording.\\
+10 & Reference data & The deposited data of the paper \cite{zenodo} guide the choice of $\chi$. They are not a target to match.\\
+11 & Plasticity strength & Chosen large, so that effects show quickly. This is a proof of concept of the method, and the strength may be overestimated.\\
+12 & Gate & The activity term of the susceptibility gate has standard deviation 0.5 (Section~\ref{sec:train}).\\
+13 & Pattern values & Updated with the change of recent performance, as in the released script (Table~\ref{tab:script}).\\
+14 & Rests & The 45-minute rests are computed in closed form and not simulated.\\
+15 & Compute & At most 2 node-hours for the closed loop and the training runs.\\
+16 & Report & A report of the training runs reproduces a few figures of \cite{robbins}.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Decisions 3, 4 and 11 leave the working point of the closed loop open.
+Table~\ref{tab:choices} lists the choices made under them once the closed
+loop existed. Appendix~\ref{app:training} gives the measurements behind each.
+
+\begin{table}[ht]
+\centering\small
+\caption{Choices made under decisions 3, 4 and 11.}
+\label{tab:choices}
+\begin{tabularx}{\linewidth}{@{}clY@{}}
+\toprule
+ & Topic & Choice\\
+\midrule
+a & Baseline input scale & $\chi_0=20$ in the closed loop, half the scale $\chi=40$ at which the roles were selected. Training can then raise or lower the response.\\
+b & Plasticity & $\rho_g=0.9$ and $\delta=3$: an input gain can move between $0.1$ and $1.9$ times its baseline, and one pattern moves it most of the way.\\
+c & Decoder normalization & $\sigma_r=16$ spikes. The force then rarely saturates.\\
+d & Fourth condition & Random pairs: the patterns of the adaptive condition, drawn without selection (Section~\ref{sec:train}).\\
+e & Organoids & Twelve draws of the plasticity vectors $r_c$, $l_c$ stand for twelve organoids. The idle network and the roles are the same in all.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:status} gives the status of each part.
+
+\begin{table}[ht]
+\centering\small
+\caption{Status of each part.}
+\label{tab:status}
+\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule
+Part & Content & Status\\
+\midrule
+Stimulated organoid & Section~\ref{sec:model} & built\\
+Record and stimulate phases & Section~\ref{sec:stim} & built, run\\
+Suitability measures and roles & Section~\ref{sec:suit} & built, run\\
+Closed loop at fixed weights & Section~\ref{sec:loop} & built, run\\
+Plasticity and training & Section~\ref{sec:train} & built, run\\
+Report of the training runs & Appendix~\ref{app:training} & written\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Which organoid is stimulated?}\label{sec:model}
+\subsection{State and input}
+We use the equations of V5 without change. Bins have width
+$\Delta=1\unit{ms}$ and index $n$. A pulse on channel $a$ in bin $n$ is
+$u_{a,n}=1$. With $\alpha(\tau)=e^{-\Delta/\tau}$, availability $d_{a,n}$,
+filters $h_{aj,n}$ for $j=1,2$ and latent state $x_n\in\R^D$,
+\begin{align}
+ p_{a,n}&=g\,d_{a,n}u_{a,n},\qquad
+ d_{a,n+1}=1-\alpha(\tau_D)\{1-d_{a,n}(1-Uu_{a,n})\},\label{eq:drive}\\
+ h_{aj,n+1}&=\alpha(\tau_j)h_{aj,n}+\{1-\alpha(\tau_j)\}p_{a,n},\label{eq:filter}\\
+ x_{n+1}&=Ax_n+\sum_{a}m_a\sum_{j=1}^{2}B_{aj}h_{aj,n+1}+\varepsilon_n,
+ \qquad\varepsilon_n\sim\mathcal N(0,I_D).\label{eq:state}
+\end{align}
+Spikes follow \Meq{eq:eta} to \Meq{eq:spikes} with the fitted $C$, $\beta$,
+$\gamma$, including the clipping of the log intensity and the absolute
+refractory time. A pulse in bin $n$ first changes spike probabilities in bin
+$n+1$. The multipliers $m_a=1+\rho_g w_a$ of \Meq{eq:B} stay at $m_a=1$ in
+Sections~\ref{sec:stim} to~\ref{sec:loop}.
+
+\subsection{Input map}
+Every unit can be a channel. Channel $a$ targets unit $a$. Let
+$\widehat c_a=C_a\tr/\|C_a\|_2$ and let $t_{aj}$ be a random unit vector
+perpendicular to $\widehat c_a$, drawn once per channel and filter
+(\Meq{eq:directions}). Then, as in \Meq{eq:target},
+\begin{equation}
+ b_{aj}=\zeta\,\widehat c_a+\sqrt{1-\zeta^2}\,t_{aj},\qquad
+ B_{aj}=\chi\,\omega_j\,b_{aj},\qquad(\omega_1,\omega_2)=(0.7,0.3).
+ \label{eq:B0}
+\end{equation}
+The fit fixes $\widehat c_a$. Only the scale $\chi$ and the alignment
+$\zeta$ remain free, and stimulation data would be needed to measure them.
+We scan both. The draws $t_{aj}$ are the same for every $\zeta$.
+
+\subsection{Expected response to one pulse}
+Take one pulse with $p_{a,n}=1$ and compare with the same run without it.
+After $L\ge1$ bins the latent states differ by \Meq{eq:propagate},
+\begin{equation}
+ \delta x_{n+L}=\chi\sum_{\ell=0}^{L-1}A^{\ell}\sum_{j=1}^{2}
+ \omega_j\{1-\alpha(\tau_j)\}\alpha(\tau_j)^{L-1-\ell}\,b_{aj},
+ \qquad \delta\eta_{i,n+L}=C_i\,\delta x_{n+L}.
+ \label{eq:response}
+\end{equation}
+While $A^\ell\simeq I_D$, that is for $L$ far below the decay times of $A$,
+\begin{equation}
+ \delta x_{n+L}\simeq\chi\sum_{j=1}^{2}\omega_j\{1-\alpha(\tau_j)^{L}\}b_{aj},
+ \qquad
+ \delta\eta_{a,n+L}\simeq\chi\,\zeta\,\|C_a\|_2\sum_{j=1}^{2}\omega_j\{1-\alpha(\tau_j)^{L}\}.
+ \label{eq:short}
+\end{equation}
+With $(\tau_1,\tau_2)=(5,50)\unit{ms}$ the last sum is $0.66$ at
+$L=10$. The shift of the log intensity of any other unit $i$ is
+$C_i\,\delta x$, so a pulse reaches every unit whose row of $C$ has a
+component along $b_{aj}$. Selectivity between two channels can only come
+from the $D$ directions of the latent space.
+
+\begin{table}[ht]
+\centering\small
+\caption{Parameters of the input path. Values above the line are the
+illustrative values of V5 and are kept. Values below it are scanned.}
+\label{tab:input}
+\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule
+Symbol & Meaning & Value\\
+\midrule
+$g,U,\tau_D$ & Channel gain, depletion per pulse, recovery time & $1,\ 0.2,\ 200\unit{ms}$\\
+$\tau_1,\tau_2$ & Fast and slow filter times & $5,\ 50\unit{ms}$\\
+$\omega_1,\omega_2$ & Filter weights & $0.7,\ 0.3$\\
+\midrule
+$\chi$ & Input scale & $0,\ 2.5,\ 5,\ 10,\ 20,\ 40,\ 80$\\
+$\zeta$ & Alignment of $b_{aj}$ with $C_a$ & $0.3,\ 0.6,\ 0.9$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{How is the response to stimulation measured?}\label{sec:stim}
+\subsection{Record phase}
+A spontaneous run of $T_s$ bins gives the rate of unit $i$,
+\begin{equation}
+ r_i=\frac{1}{T_s\Delta}\sum_{n=1}^{T_s}y_{i,n}.
+\end{equation}
+The paper scores units by $(1+\widehat r)(1+0.1|\mu_{\rm amp}|)$, with
+$\widehat r$ the normalized log rate and $\mu_{\rm amp}$ the spike
+amplitude. Without the amplitude the score orders units by $r_i$. The
+\emph{candidates} $\mathcal K$ are the $M_c=32$ units with the largest $r_i$.
+
+\subsection{Stimulate phase}
+Each channel $a$ receives $Q=50$ single pulses with period $P=500$ bins
+($2\unit{Hz}$), at bins $n_{k}=n_0+kP$ for $k=0,\ldots,Q-1$. Each channel is
+stimulated in its own copy of the organoid. For every scan value
+$(\chi,\zeta)$ the copies use the same random numbers, and one further set
+of copies runs with $\chi=0$. Differences between scan values, and between
+stimulated and unstimulated runs, are therefore caused by the input alone.
+
+For repetition $k$, channel $a$ and recorded unit $j$ we count spikes in
+three windows,
+\begin{equation}
+ n\pre_{kaj}=\sum_{\ell=-10}^{-1}y_{j,n_k+\ell},\qquad
+ n\ear_{kaj}=\sum_{\ell=1}^{10}y_{j,n_k+\ell},\qquad
+ n\lat_{kaj}=\sum_{\ell=11}^{200}y_{j,n_k+\ell},
+ \label{eq:windows}
+\end{equation}
+and write $n_{kaj}=n\ear_{kaj}+n\lat_{kaj}$ for the count within
+$200\unit{ms}$. A superscript $0$ marks the same quantity in the run with
+$\chi=0$.
+
+\subsection{Connectivity measures of the paper}
+Let $\mathbf 1[\cdot]$ be 1 when its argument holds and 0 otherwise.
+\begin{align}
+ \text{first order}\qquad
+ \Pi_{aj}&=\frac1Q\sum_{k}\mathbf 1[n\ear_{kaj}>0],
+ &\Pi^{\rm x}_{aj}&=\Pi_{aj}-\Pi^{0}_{aj},\label{eq:first}\\
+ \text{population count}\qquad
+ Y_{ka}&=\sum_{j=1}^{N}n_{kaj},
+ &Y^\star&=\operatorname{med}(Y)+3\operatorname{med}|Y-\operatorname{med}(Y)|,\label{eq:pop}\\
+ \text{burst probability}\qquad
+ q_a&=\frac1Q\sum_k\mathbf 1[Y_{ka}>Y^\star],\label{eq:burst}\\
+ \text{multi order}\qquad
+ \Lambda_{aj}&=\frac{\sum_k\mathbf 1[Y_{ka}\le Y^\star]\,n\lat_{kaj}}
+ {\sum_k\mathbf 1[Y_{ka}\le Y^\star]}.\label{eq:multi}
+\end{align}
+The medians in Eq.~\eqref{eq:pop} run over all repetitions and channels of
+one scan value. $\Pi_{aj}$ is the probability that unit $j$ fires within
+$10\unit{ms}$ of a pulse on $a$. The \emph{excess} $\Pi^{\rm x}_{aj}$
+removes the spikes that would have occurred without the pulse. The paper
+reports $\Pi_{aj}$ without this correction. We also report the number of
+spikes that one pulse adds to the population,
+\begin{equation}
+ \overline{\delta Y}_a=\frac1Q\sum_k\left(Y_{ka}-Y^{0}_{ka}\right).
+ \label{eq:evoked}
+\end{equation}
+The threshold $Y^\star$ of the paper is relative: it rises with the typical
+response. $\overline{\delta Y}_a$ measures the size of the population
+response on an absolute scale.
+
+%======================================================================
+\section{When is the idle network suitable for a controller?}\label{sec:suit}
+The controller needs two encoders $a_1,a_2$ that receive pulses and two
+decoders $j_1,j_2$ whose spikes are counted. The intended paths are
+$a_1\to j_1$ and $a_2\to j_2$. We call $(a_1,a_2;j_1,j_2)$ a configuration,
+with four different units.
+
+\subsection{Criterion 1: the selection rules of the paper}
+The paper asks for strong intended paths, weak crossed paths, encoders that
+do not excite each other, and encoders that rarely evoke bursts. It gives no
+thresholds, because its roles were chosen by eye. With thresholds
+$\pi_{\rm hi}>\pi_{\rm lo}$ and $q_{\max}=0.5$ a configuration passes if
+\begin{equation}
+\begin{aligned}
+ &\Pi^{\rm x}_{a_1j_1}\ge\pi_{\rm hi},\quad
+ \Pi^{\rm x}_{a_2j_2}\ge\pi_{\rm hi},\qquad
+ \Pi^{\rm x}_{a_1j_2}\le\pi_{\rm lo},\quad
+ \Pi^{\rm x}_{a_2j_1}\le\pi_{\rm lo},\\
+ &\Pi^{\rm x}_{a_1a_2}\le\pi_{\rm lo},\quad
+ \Pi^{\rm x}_{a_2a_1}\le\pi_{\rm lo},\qquad
+ q_{a_1}\le q_{\max},\quad q_{a_2}\le q_{\max}.
+\end{aligned}
+\label{eq:rules}
+\end{equation}
+$N_{\rm conf}(\pi_{\rm hi},\pi_{\rm lo})$ counts the passing configurations
+with unordered encoder pairs. We report it twice: with all four units in
+$\mathcal K$, and with all four among the $N$ units. We use
+$\pi_{\rm hi}\in\{0.15,0.3,0.5\}$ and $\pi_{\rm lo}\in\{0.05,0.1\}$.
+
+\subsection{Criterion 2: separation of the decoder difference}
+The task reads the decoders as a count difference over $200\unit{ms}$
+(Section~\ref{sec:loop}). For a pulse on $a$ and decoders $j,j'$ let
+\begin{equation}
+ \mu_a(j,j')=\frac1Q\sum_k(n_{kaj}-n_{kaj'}),\qquad
+ v_a(j,j')=\frac{1}{Q-1}\sum_k\{n_{kaj}-n_{kaj'}-\mu_a(j,j')\}^2,
+\end{equation}
+and $\mu_0,v_0$ the same moments in the run without stimulation, pooled over
+its channels. The shift caused by one pulse, in units of the spread, is
+\begin{equation}
+ G_a(j,j')=\frac{\mu_a(j,j')-\mu_0(j,j')}
+ {\sqrt{\tfrac12\{v_a(j,j')+v_0(j,j')\}+v_{\min}}},\qquad v_{\min}=0.25 .
+ \label{eq:G}
+\end{equation}
+The floor $v_{\min}$ keeps nearly silent pairs from dominating.
+$G_a(j,j')=-G_a(j',j)$. A pulse on $a_1$ must favour $j_1$ and a pulse on
+$a_2$ must favour $j_2$, so that the force can act in both directions. The
+\emph{separation} of a configuration is
+\begin{equation}
+ S(a_1,a_2;j_1,j_2)=\min\{G_{a_1}(j_1,j_2),\;G_{a_2}(j_2,j_1)\}.
+ \label{eq:S}
+\end{equation}
+Two constraints apply: $q_{a_1},q_{a_2}\le q_{\max}$, and decoders with
+similar spontaneous rates, $2/3\le r_{j_1}/r_{j_2}\le 3/2$, so that the
+difference has no large offset at rest. Encoders and decoders may be any of
+the $N$ units.
+
+\paragraph{Selection bias.}
+The best of about $7\times10^7$ configurations is chosen from $Q=50$
+repetitions, so its $S$ is biased upward. We rank configurations by $S$ on
+the even repetitions and report $S$ of the chosen ones on the odd
+repetitions.
+
+\subsection{Reading the two criteria}
+The network is suitable at a scan value if $N_{\rm conf}>0$ and the held-out
+$S$ of the chosen configuration is clearly positive. We set no threshold on
+$S$: whether a given separation is enough to balance the pole is decided by
+the closed loop of Section~\ref{sec:loop}. The working point $(\chi,\zeta)$
+is the scan value whose $\Pi_{aj}$ and $\Lambda_{aj}$ are closest to those
+of the paper's organoids without a population response to every pulse. The
+roles are the configuration with the largest $S$ on the even repetitions.
+The training pool holds the ten units of largest rate that have no other
+role.
+
+%======================================================================
+\section{How does the organoid control the plant without learning?}\label{sec:loop}
+\subsection{Plant}
+The cart has position $s$ and mass $m_c$. The pole has angle $\theta$ from
+the vertical, mass $m_p$ and half-length $l$. With $M=m_c+m_p$, gravity $g$
+and horizontal force $F$ \cite{barto},
+\begin{equation}
+ \ddot\theta=\frac{g\sin\theta-\cos\theta\,(F+m_pl\dot\theta^2\sin\theta)/M}
+ {l\,(4/3-m_p\cos^2\theta/M)},\qquad
+ \ddot s=\frac{F+m_pl\,(\dot\theta^2\sin\theta-\ddot\theta\cos\theta)}{M}.
+ \label{eq:plant}
+\end{equation}
+The plant advances once per read window by the explicit Euler rule with
+step $\tau_p$, using the accelerations at the old state,
+\begin{equation}
+ (s,\dot s,\theta,\dot\theta)\leftarrow
+ (s+\tau_p\dot s,\ \dot s+\tau_p\ddot s,\ \theta+\tau_p\dot\theta,\ \dot\theta+\tau_p\ddot\theta).
+ \label{eq:euler}
+\end{equation}
+An episode starts with each of the four state variables drawn uniformly from
+$[-0.05,0.05]$ and ends when $|\theta|>\theta_{\max}=16^\circ$. There is no
+limit on $s$. The logs of \cite{zenodo}
+are consistent with $m_c=1\unit{kg}$, $m_p=0.1\unit{kg}$, $l=0.5\unit{m}$,
+$|F|\le10\unit{N}$ and $\tau_p=20\unit{ms}$ per window of
+$T_r=200\unit{ms}$ (Appendix~\ref{app:plant}).
+
+For small angles Eq.~\eqref{eq:plant} becomes
+\begin{equation}
+ \ddot\theta=\omega_p^2\,\theta-\kappa F,\qquad
+ \omega_p^2=\frac{g}{l(4/3-m_p/M)},\qquad
+ \kappa=\frac{1}{Ml(4/3-m_p/M)} .
+ \label{eq:linear}
+\end{equation}
+With the values above, $\omega_p^2=15.8\unit{s^{-2}}$ and
+$\kappa=1.46\unit{rad\,s^{-2}N^{-1}}$. The pole falls with time constant
+$1/\omega_p=0.25\unit{s}$, which is $12.6$ plant steps.
+
+\subsection{Encoding and decoding}
+The two encoders receive pulses at rates
+\begin{equation}
+ f_1=\{c_1(c_0-\sin\theta)\}^2,\qquad f_2=\{c_1(c_0+\sin\theta)\}^2,
+ \qquad c_1=7,\ c_0=0.15,
+ \label{eq:encode}
+\end{equation}
+in Hz. The rates are set at the start of each window from the current
+$\theta$. Encoder $e$ is pulsed in a bin when the time since its last pulse
+is at least $1/f_e$. Both encoders are pulsed in the first bin of an
+episode. Both rates are $1.1\unit{Hz}$ at $\theta=0$. At $\theta_{\max}$ they
+are $0.8$ and $8.9\unit{Hz}$. Their difference is linear in $\sin\theta$,
+\begin{equation}
+ f_2-f_1=4c_1^2c_0\sin\theta=29.4\unit{Hz}\times\sin\theta .
+ \label{eq:fdiff}
+\end{equation}
+Let $n_{j,t}$ be the spike count of decoder $j$ in read window $t$. With
+smoothing factor $\alpha_r=0.2$ and normalization $\sigma_r$,
+\begin{equation}
+ \bar n_{j,t}=\alpha_r\bar n_{j,t-1}+(1-\alpha_r)n_{j,t},\qquad
+ F_t=\pm F_{\max}\operatorname{clip}\!\left(\frac{\bar n_{j_1,t}-\bar n_{j_2,t}}{\sigma_r},-1,1\right),
+ \label{eq:decode}
+\end{equation}
+with $F_{\max}=10\unit{N}$. The normalization $\sigma_r$ is chosen from
+closed-loop runs (Appendix~\ref{app:training}). The sign is chosen so that the
+force opposes the tilt: $a_2$ is the encoder with rate $f_2$, and the force
+is positive when $j_2$ leads. The smoothed counts start at zero in every
+episode.
+
+\subsection{Episodes, cycles and rests}
+Time is counted in read windows of $T_r=200\unit{ms}$. Episode $t$ lasts
+$R_t$ windows, the number of plant steps until the pole falls. $R_t$ is the
+performance of the episode.
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item \textbf{Pause.} After every episode there is a pause of 17 windows
+ without encoder pulses. A training pattern may be delivered in the first
+ two windows ($400\unit{ms}$). The other 15 windows ($3\unit{s}$) are
+ without stimulation. The pause is the same in every condition.
+ \item \textbf{Cycle.} A cycle ends after $900\unit{s}$ or 200 episodes. An
+ episode in progress at that time is discarded.
+ \item \textbf{Rest.} Cycles are separated by a rest of
+ $T_{\rm rest}=45\unit{min}$ without pulses. By \Meq{eq:rest} the weights
+ and the slow state then obey
+ \begin{equation}
+  w_a\leftarrow e^{-T_{\rm rest}/\tau_w}w_a,\qquad
+  z\leftarrow\varrho_z z+\sqrt{1-\varrho_z^2}\,\xi,\quad
+  \varrho_z=e^{-T_{\rm rest}/\tau_z},\quad\xi\sim\mathcal N(0,1).
+  \label{eq:restjump}
+ \end{equation}
+ All other states forget within seconds, the slowest being the latent mode
+ of $861\unit{ms}$. After a rest we therefore draw $x$ from its stationary
+ distribution and reset histories, filters, traces and availabilities.
+\end{itemize}
+
+\subsection{Why this is a proportional controller}
+Suppose the responses to successive pulses add. This is an approximation:
+depletion, clipping and the slow modes of $A$ violate it. A window then
+holds $f_1T_r$ and $f_2T_r$ pulses on average, and each pulse on $a$ shifts
+the count difference by $\mu_a(j_1,j_2)-\mu_0(j_1,j_2)$. Write
+$\mu_1>0$ for this shift on $a_1$ and $-\mu_2<0$ on $a_2$. Then
+\begin{equation}
+ \mathbb E\,[n_{j_1,t}-n_{j_2,t}]\simeq\mu_0(j_1,j_2)
+ +T_r\left(\mu_1f_1-\mu_2f_2\right).
+ \label{eq:prop}
+\end{equation}
+For $\mu_1=\mu_2=\mu$ and no offset, Eq.~\eqref{eq:fdiff} gives
+$-\mu\,T_r\,4c_1^2c_0\sin\theta$. Before clipping the force is proportional
+to $\sin\theta$,
+\begin{equation}
+ F\simeq K_P\sin\theta,\qquad
+ K_P=\frac{F_{\max}}{\sigma_r}\,4c_1^2c_0\,T_r\,\mu
+ =\frac{F_{\max}}{\sigma_r}\times5.9\,\mu .
+ \label{eq:KP}
+\end{equation}
+The normalization $\sigma_r$ sets the gain, and so does the input scale
+through $\mu$. Unequal $\mu_1,\mu_2$ and a
+resting offset add a bias force, because $f_1+f_2$ is not constant.
+Section~\ref{sec:suit} selects for a large and two-sided shift and for a
+small resting offset.
+
+Inserting $F=K_P\theta$ into Eq.~\eqref{eq:linear} gives
+$\ddot\theta=-(\kappa K_P-\omega_p^2)\theta$. For
+$K_P>\omega_p^2/\kappa=gM=10.8\unit{N\,rad^{-1}}$ the pole oscillates at
+$\omega_c=(\kappa K_P-\omega_p^2)^{1/2}$ without damping. If the plant is
+advanced by the explicit Euler rule, each step multiplies the amplitude by
+$(1+\omega_c^2\tau_p^2)^{1/2}>1$. A proportional controller with noise and
+delay therefore prolongs an episode but does not hold the pole. This is the
+performance that the fixed organoid can reach, and that training must
+improve.
+
+\paragraph{Pulse trains add up.}
+Eq.~\eqref{eq:prop} uses the response to an isolated pulse, as the stimulate
+phase measures it. In the closed loop a tilted pole sends up to 9 pulses per
+second to one encoder. The slow filter ($\tau_2=50\unit{ms}$) and the slow
+latent modes carry each response into the next, and the availability of
+Eq.~\eqref{eq:drive} lowers later pulses. The gain of the loop is therefore
+measured in the loop itself, with the gain map below, and not predicted from
+$\mu$.
+
+\subsection{Time base}
+The mean count per window scales with $T_r$, and the plant step $\tau_p$
+per window is free. A quiet organoid can be given a longer window, or
+equivalently a slower plant with a longer pole, since
+$1/\omega_p\propto\sqrt{l}$. The limit is set by the organoid: a response
+that outlasts $T_r$ delays the force, and the slow modes of $A$ carry one
+window into the next.
+
+\subsection{Performance, reference controllers and gain map}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item \textbf{Performance of a cycle.} $Q_{90}$ is the 90\% quantile of
+ $R_t$ over the episodes of the cycle, as in \cite{robbins}.
+ \item \textbf{Random controller.} The decoder counts are replaced by
+ independent Poisson counts of mean $\bar\nu$ per window, with
+ Eq.~\eqref{eq:decode} and $\sigma_r$ unchanged, for
+ $\bar\nu\in\{0.5,1,2,4,8\}$. Following the paper, a cycle is
+ \emph{proficient} if
+ \begin{equation}
+  Q_{90}>R^\star=\operatorname{mean}(Q_{90})+3\operatorname{sd}(Q_{90})
+  \quad\text{of the best of the five random controllers.}
+  \label{eq:proficient}
+ \end{equation}
+ \item \textbf{Fixed organoid.} The organoid with $w_a=0$ and no plasticity.
+ It gives the performance that training must improve, and it shows whether
+ the analysis reports learning where none is possible.
+ \item \textbf{Gain map.} With fixed multipliers $m_{a_1},m_{a_2}$ of the two
+ encoders we measure the mean episode length
+ \begin{equation}
+  \bar R(m_{a_1},m_{a_2})=\operatorname{mean}_t R_t .
+  \label{eq:gainmap}
+ \end{equation}
+ Learning changes only these two multipliers as far as the task is
+ concerned. The map therefore shows what any training rule can reach. A
+ flat map would mean that training cannot help.
+ \item \textbf{Working point.} The baseline input scale $\chi_0$ and
+ $\sigma_r$ are chosen such that $\bar R$ at $(1,1)$ lies between its lowest
+ and highest values on the square $[1-\rho_g,1+\rho_g]^2$. Training then has
+ room in both directions.
+\end{itemize}
+
+%======================================================================
+\section{How is the organoid trained?}\label{sec:train}
+\subsection{Plasticity of the input gains}
+The channels are the two encoders and the ten training units, $M=12$. All
+pulses, of encoders and of training units alike, enter the rule of
+\Msec{sec:rule}. With drives $p_n\in\R^M$ from Eq.~\eqref{eq:drive}, trace
+$e_n\in\R^M$ and slow state $z_n$,
+\begin{align}
+ e_{n+1}&=\alpha(\tau_e)(e_n+p_n),\qquad
+ f_n=\sum_{a}p_{a,n}\,(\omega_1b_{a1}+\omega_2b_{a2}),\label{eq:trace}\\
+ \phi_{c,n}&=(r_c\tr e_n)(l_c\tr f_n),\qquad
+ G_{c,n}=\sigma(\kappa_c\tr x_n+\psi z_n),\label{eq:phi}\\
+ J_{c,n}&=\tanh(\delta\,G_{c,n}\,\phi_{c,n}),\qquad
+ w_{c,n+1}=(1-|J_{c,n}|)\,\alpha(\tau_w)w_{c,n}+J_{c,n},\label{eq:J}\\
+ z_{n+1}&=\alpha(\tau_z)z_n+\sqrt{1-\alpha(\tau_z)^2}\,\xi_n,\qquad
+ m_c=1+\rho_gw_c .\label{eq:z}
+\end{align}
+The update of $w$ uses $p_n$ and the old $e_n$, $x_n$, $z_n$. We take
+$\delta_c^+=\delta_c^-=\delta$ and $\theta_c=0$. The vectors
+$r_c\in[-1,1]^M$ and the unit vectors $l_c\in\R^D$ are drawn once per
+organoid, as in V5.
+
+\paragraph{Gate.}
+V5 writes $\kappa_c=0.5\,l_c/\chi$ in its illustrative units. In fitted
+units the latent modes have stationary covariance $\Sigma$ with standard
+deviations between 5 and 50, so we fix the size of the activity term
+instead,
+\begin{equation}
+ \kappa_c=\frac{0.5\,l_c}{(l_c\tr\Sigma\,l_c)^{1/2}},\qquad
+ \operatorname{sd}(\kappa_c\tr x_n)=0.5 .
+ \label{eq:kappa}
+\end{equation}
+
+\begin{table}[ht]
+\centering\small
+\caption{Parameters of the plasticity rule. Values above the line are those
+of V5. $\rho_g$ and $\delta$ are chosen large on purpose
+(Table~\ref{tab:decisions}, decision 11); their values are in
+Appendix~\ref{app:training}.}
+\label{tab:plastic}
+\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule
+Symbol & Meaning & Value\\
+\midrule
+$\tau_e$ & Trace of earlier pulses & $20\unit{ms}$\\
+$\tau_w$ & Forgetting of the weights & $5\unit{min}$\\
+$\tau_z$ & Memory of the slow state & $2\unit{h}$\\
+$\psi$ & Weight of the slow state in the gate & 0.5\\
+$r_{c,a}$ & Sensitivity to the earlier input & uniform on $[-1,1]$\\
+$l_c$ & Direction of the current drive & uniform unit vector in $\R^D$\\
+\midrule
+$\rho_g$ & Largest fractional change of an input gain & chosen\\
+$\delta$ & Size of one update & chosen\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{What does one training pattern do?}
+Take two isolated pulses, first on $a$ and after $L$ bins on $a'$, with an
+empty trace. By \Meq{eq:pair} the pairing signal for the weight of channel
+$c$ is
+\begin{equation}
+ \phi_c(a,a')=p_ap_{a'}\,e^{-L\Delta/\tau_e}\;r_{c,a}\;
+ l_c\tr(\omega_1b_{a'1}+\omega_2b_{a'2}) .
+ \label{eq:pattern}
+\end{equation}
+The sign and relative size of $\phi_c(a,a')$ are fixed properties of the
+organoid. A pattern therefore moves the two encoder weights
+$(w_{a_1},w_{a_2})$ along a fixed direction, and the gate
+$G\in(0,1)$ scales the step. Reversing the order of the pair gives a
+different direction. $k$ repetitions with the same $J$ move a weight the
+fraction $1-(1-|J|)^k$ of the way to $\pm1$. If the pattern is delivered
+every $T_d$ and the weight forgets with $\tau_w$, then for small $w$
+\begin{equation}
+ \frac{dw}{dt}\simeq\frac{J_{\rm tot}}{T_d}(1-w)-\frac{w}{\tau_w}
+ \quad\Longrightarrow\quad
+ w^\star\simeq\frac{J_{\rm tot}}{J_{\rm tot}+T_d/\tau_w},
+ \label{eq:wstar}
+\end{equation}
+with $J_{\rm tot}$ the fraction moved by one delivery. The training rule
+succeeds if it finds the patterns whose direction leads uphill on the gain
+map of Eq.~\eqref{eq:gainmap}, and keeps delivering them.
+
+\paragraph{Predicted effect of a pattern.}
+Deliver pattern $i$ once to a resting organoid with $w=0$ and read the two
+encoder multipliers afterwards, averaged over repetitions. The gain map then
+predicts the performance that this pattern alone would give,
+\begin{equation}
+ \hat R_i=\bar R\big(m_{a_1}^{(i)},m_{a_2}^{(i)}\big),
+ \label{eq:predicted}
+\end{equation}
+by bilinear interpolation. $\hat R_i$ uses no closed-loop run with
+plasticity. It is the reference against which the choices of the training
+rule are judged: a sound rule delivers the patterns with large $\hat R_i$
+more often than the others.
+
+\paragraph{Encoder pulses also pair.}
+The two encoders are pulsed at different rates when the pole is tilted.
+Whenever their pulses fall within a few $\tau_e$ of each other,
+Eq.~\eqref{eq:pattern} applies with $a,a'\in\{a_1,a_2\}$. The condition
+without training patterns is therefore not free of plasticity. Runs with
+$\delta=0$ provide the comparison without any plasticity.
+
+\subsection{Patterns and conditions}
+A pattern is repeated at $10\unit{Hz}$ during the $400\unit{ms}$ training
+period, four times in all. Pulses within a pattern are $5\unit{ms}$ apart.
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item \textbf{None.} No pattern.
+ \item \textbf{Random.} Five different training units in random order,
+ drawn anew for every delivery.
+ \item \textbf{Adaptive.} One of the 90 ordered pairs of training units,
+ drawn with probability $P(i)$ of Eq.~\eqref{eq:rl}.
+ \item \textbf{Random pairs.} One of the same 90 ordered pairs, drawn with
+ equal probability. This condition is not in \cite{robbins}. Random and
+ adaptive differ there in two ways, the kind of pattern and the selection.
+ Random pairs differ from adaptive in the selection alone.
+\end{itemize}
+In the three conditions with patterns, the rule for \emph{when} a pattern is
+delivered is the same. A fifth condition, used as a check, delivers a random
+pair after every episode.
+
+\subsection{When is a pattern delivered, and which?}
+Let $R_1,\ldots,R_t$ be the episodes of the current cycle and
+\begin{equation}
+ \Delta R_t=\operatorname{mean}(R_{t-4},\ldots,R_t)-\operatorname{mean}(R_{t-19},\ldots,R_t),
+ \label{eq:dR}
+\end{equation}
+with shorter means while fewer episodes exist. A pattern is delivered after
+episode $t$ if $\Delta R_t\le0$. Let $i_t$ be the pattern delivered after
+episode $t$, if any. Each pattern has a value $V_i$ and a trace
+$\mathcal T_i$. After every episode $t\ge6$ of a cycle, before the next
+pattern is drawn,
+\begin{equation}
+ \mathcal T_i\leftarrow\varrho\,\mathcal T_i+\mathbf 1[i=i_{t-1}],\qquad
+ V_i\leftarrow\max\{V_{\min},\,V_i+\nu\,(\Delta R_t-V_i)\,\mathcal T_i\},\qquad
+ P(i)=\frac{V_i}{\sum_{i'}V_{i'}} .
+ \label{eq:rl}
+\end{equation}
+The pattern delivered after episode $t-1$ is credited with the change of
+performance seen after episode $t$. We use $\nu=0.3$, $\varrho=0.3$,
+$V_{\min}=0.1$ and start from $V_i=1$. Values and traces persist over the
+cycles of an experiment. The episode history starts anew in each cycle.
+
+\begin{table}[ht]
+\centering\small
+\caption{Differences between the text of \cite{robbins} and the released
+script \cite{zenodo}, and the choice made here.}
+\label{tab:script}
+\begin{tabularx}{\linewidth}{@{}lYYl@{}}
+\toprule
+Item & Paper text & Released script & Used\\
+\midrule
+Reward in Eq.~\eqref{eq:rl} & Episode duration $R_t$, floor 10 & $\Delta R_t$ of Eq.~\eqref{eq:dR}, floor 0.1, start value 1 & script\\
+Pair interval & $5\unit{ms}$ in the methods, $10\unit{ms}$ in a figure & $10\unit{ms}$ & $5\unit{ms}$\\
+Training period & $300\unit{ms}$ & $400\unit{ms}$, then $3\unit{s}$ without stimulation & script\\
+Patterns & Pairs & Ordered pairs & ordered\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Experiments}
+All runs use the same idle network, input map and roles. An \emph{organoid}
+is one draw of the plasticity vectors $r_c$, $l_c$. An \emph{experiment} is
+one copy of an organoid with its own random numbers, starting from $w=0$,
+a fresh $z$ and $V_i=1$.
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item \textbf{Cycled.} Cycles in the order none, random, random pairs,
+ adaptive, repeated, with a rest between cycles.
+ \item \textbf{Continuous.} The same condition in every cycle, for adaptive
+ and for random pairs.
+ \item \textbf{No plasticity.} The cycled experiment with $\delta=0$. The
+ four conditions must then agree, whatever the analysis.
+ \item \textbf{Pattern effect.} Eq.~\eqref{eq:predicted} for every pair of
+ every organoid.
+\end{itemize}
+Tests compare conditions in two ways. Over cycles, as in \cite{robbins}:
+Kruskal--Wallis and Dunn's test with Holm correction on $Q_{90}$. Over
+organoids: the Wilcoxon signed-rank test on the per-organoid means of
+$Q_{90}$. Cycles of one organoid share its plasticity vectors and are not
+independent, so the second test is the one that counts.
+The report compares with four displays of \cite{robbins}: performance
+over the cycles of one experiment by condition (its Figure~4C,D), the
+episodes of single cycles with the delivery times (4F), the values $V_i$
+during an experiment (5C), and the distribution of $Q_{90}$ by condition
+with the fraction of proficient cycles (6A,B).
+
+%======================================================================
+\section{Which tools exist?}\label{sec:tools}
+The programs are in \texttt{codeRL\_modelV5/}. Every computation runs on a
+worker node through \texttt{salloc\_v5.sh}. Archives follow the convention
+of the fit: one \texttt{.npz} file with arrays and one metadata string that
+records settings, input hashes and code hashes. Files are never overwritten.
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Tools and their outputs under the results directory.}
+\label{tab:tools}
+\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule
+Program & Content & Output\\
+\midrule
+\texttt{organoid\_v5.py} & Eqs.~\eqref{eq:drive} to \eqref{eq:B0} and \eqref{eq:trace} to \eqref{eq:z} for many copies at once, with shared random numbers; rests by Eq.~\eqref{eq:restjump} & \\
+\texttt{stimulate\_v5.py} & Record phase and stimulate phase for every scan value, Eq.~\eqref{eq:windows} & \texttt{stimulate/scan.npz}\\
+\texttt{select\_v5.py} & Eqs.~\eqref{eq:first} to \eqref{eq:S}, counts $N_{\rm conf}$, working point and roles & \texttt{stimulate/*.selection.json}\\
+\texttt{zenodo\_reference.py} & Summary of the data of \cite{zenodo}, read with a loader restricted to arrays and plain containers & \texttt{zenodo/reference.json}\\
+\texttt{settings\_stim\_P006640\_w0\_r1.json} & Parameters of the stimulation tools and the hash of the idle fit & \\
+\midrule
+\texttt{loop\_v5.py} & Plant, Eqs.~\eqref{eq:plant} to \eqref{eq:decode}; episodes, pauses and cycles; random controller; delivery rule and values, Eqs.~\eqref{eq:dR} and \eqref{eq:rl} & \\
+\texttt{train\_v5.py} & Experiments: gain map, cycled, continuous, pattern effect, random controller & \texttt{train/*.npz}\\
+\texttt{summarize\_rl\_v5.py} & Loaders, table of cycles, text summaries & \\
+\texttt{report\_rl\_v5.py} & $Q_{90}$, proficiency, tests, Eq.~\eqref{eq:predicted}; numbers and tables of the report & \texttt{report/summary\_rl.npz}\\
+\texttt{figures\_rl\_v5.py} & Figures of the report & \texttt{report/figures/}\\
+\texttt{settings\_rl\_P006640\_w0\_r1.json} & Parameters of the closed loop and of training & \\
+\texttt{salloc\_v5.sh}, \texttt{budget\_v5.sh} & Allocation on a worker node with a ledger; node-hours used & \texttt{slurm/ledger.txt}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\appendix
+\clearpage
+\section{Results for recording P006640}\label{app:results}
+Results directory: \texttt{tmp/2026\_P006640\_w0\_1Hz\_r1\_V5rl\_take1/}. The idle
+values are those of the selected start of \cite{fit}: $N=110$, $D=4$, a slow
+mode pair with decay time $861\unit{ms}$ and a fast pair with
+$61\unit{ms}$.
+
+\subsection{Record phase}
+The spontaneous run lasted $240\unit{s}$. The median rate of the 110
+synthetic units is $0.65\unit{Hz}$. The 32 candidates fire above
+$1.40\unit{Hz}$. Every unit of the recording fires above $1\unit{Hz}$: the
+free-running model produces about $60\%$ of the recorded spikes \cite{fit}.
+
+\subsection{Scan of the input scale}
+\begin{table}[ht]
+\centering\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\caption{Stimulate phase for every scan value. Quantiles run over the
+candidates: $\Pi_{aa}$ is the median response of the stimulated unit itself,
+$\Pi_{aj}$ and $\Pi^{\rm x}_{aj}$ are over pairs $a\ne j$, $q_a$ and
+$\overline{\delta Y}_a$ over channels. $N_{\rm conf}$ uses
+$\pi_{\rm hi}=0.3$, $\pi_{\rm lo}=0.1$. $S$ is the median held-out separation of
+the ten best configurations. The last line gives the organoids of
+\cite{zenodo}, where $\Pi$ and $\Lambda$ run over all pairs of the selected
+units.}
+\label{tab:scan}
+\begin{tabular}{@{}rr rrrr r r r r rr r@{}}
+\toprule
+ & & \multicolumn{4}{c}{$\Pi$} & $\Pi^{\rm x}$ & $q_a$ & $\Lambda$ & $\overline{\delta Y}$ & \multicolumn{2}{c}{$N_{\rm conf}$} & \\
+$\chi$ & $\zeta$ & own & 50\% & 90\% & 99\% & 90\% & 90\% & 50\% & 50\% & in $\mathcal K$ & all & $S$\\
+\midrule
+0 & -- & 0.04 & 0.02 & 0.08 & 0.16 & 0.00 & 0.22 & 0.22 & 0.0 & 0 & 0 & --\\
+\midrule
+2.5 & 0.3 & 0.04 & 0.02 & 0.08 & 0.16 & 0.00 & 0.24 & 0.22 & 0.6 & 0 & 0 & $-0.15$\\
+5 & 0.3 & 0.04 & 0.02 & 0.08 & 0.18 & 0.02 & 0.28 & 0.22 & 1.6 & 0 & 0 & $-0.28$\\
+10 & 0.3 & 0.04 & 0.02 & 0.10 & 0.18 & 0.02 & 0.28 & 0.24 & 3.8 & 0 & 0 & 0.25\\
+20 & 0.3 & 0.05 & 0.04 & 0.10 & 0.18 & 0.06 & 0.34 & 0.25 & 10.8 & 0 & 0 & 0.26\\
+40 & 0.3 & 0.07 & 0.04 & 0.18 & 0.50 & 0.16 & 0.46 & 0.37 & 33.5 & 13 & 1{,}894 & 1.21\\
+80 & 0.3 & 0.16 & 0.08 & 0.58 & 0.96 & 0.56 & 0.65 & 1.15 & 122.1 & 996 & 126{,}708 & 2.65\\
+\midrule
+2.5 & 0.6 & 0.04 & 0.02 & 0.08 & 0.16 & 0.00 & 0.24 & 0.22 & 1.7 & 0 & 0 & $-0.20$\\
+5 & 0.6 & 0.04 & 0.02 & 0.08 & 0.18 & 0.02 & 0.28 & 0.24 & 4.0 & 0 & 0 & $-0.19$\\
+10 & 0.6 & 0.04 & 0.04 & 0.10 & 0.18 & 0.04 & 0.30 & 0.26 & 9.2 & 0 & 0 & 0.10\\
+20 & 0.6 & 0.07 & 0.04 & 0.12 & 0.22 & 0.08 & 0.40 & 0.32 & 27.3 & 0 & 0 & 0.73\\
+\textbf{40} & \textbf{0.6} & 0.13 & 0.08 & 0.28 & 0.56 & 0.28 & 0.50 & 0.77 & 98.8 & 202 & 12{,}797 & 1.34\\
+80 & 0.6 & 0.25 & 0.14 & 0.80 & 0.98 & 0.80 & 0.61 & 1.93 & 391.1 & 1{,}565 & 363{,}614 & 3.10\\
+\midrule
+2.5 & 0.9 & 0.04 & 0.02 & 0.08 & 0.16 & 0.02 & 0.28 & 0.23 & 2.3 & 0 & 0 & $-0.21$\\
+5 & 0.9 & 0.04 & 0.04 & 0.08 & 0.16 & 0.02 & 0.26 & 0.26 & 5.5 & 0 & 0 & $-0.15$\\
+10 & 0.9 & 0.06 & 0.04 & 0.10 & 0.18 & 0.04 & 0.34 & 0.29 & 13.8 & 0 & 0 & 0.34\\
+20 & 0.9 & 0.10 & 0.06 & 0.16 & 0.24 & 0.12 & 0.44 & 0.42 & 45.6 & 0 & 22 & 0.81\\
+40 & 0.9 & 0.21 & 0.10 & 0.44 & 0.72 & 0.42 & 0.52 & 1.28 & 197.9 & 1{,}044 & 58{,}134 & 1.30\\
+80 & 0.9 & 0.64 & 0.20 & 0.92 & 1.00 & 0.90 & 0.35 & 2.95 & 717.9 & 3{,}586 & 952{,}508 & 3.22\\
+\midrule
+\multicolumn{2}{@{}l}{\cite{zenodo}} & 0.00 & 0.06 & 0.34 & 0.98 & & 0.26 & 0.96 & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item \textbf{No response for $\chi\le20$.} The excess $\Pi^{\rm x}$ stays
+ below $0.2$ in $99\%$ of the pairs and no configuration passes at
+ $\pi_{\rm hi}=0.3$.
+ \item \textbf{Configurations exist from $\chi=40$.} With $D=4$ and
+ $\zeta=0.6$, 202 configurations among the candidates pass, formed by 46
+ encoder pairs. The dimension of the latent space does not prevent
+ selective paths.
+ \item \textbf{The response is broad.} At $\chi=40$, $\zeta=0.6$ one pulse
+ adds 99 spikes to the population within $200\unit{ms}$. The median
+ population count is 20 without stimulation and 43 with it. At $\chi=80$
+ it is 245: every pulse evokes a large burst.
+ \item \textbf{The stimulated unit is not the most responsive.} Its own
+ $\Pi_{aa}$ is below the 90\% quantile of the pairs. The response goes to
+ the units with the largest loading along $b_{aj}$. In the data of
+ \cite{zenodo} the own response is zero in nearly all cases.
+\end{itemize}
+
+\begin{table}[ht]
+\centering\small
+\caption{$N_{\rm conf}$ for $\zeta=0.6$: configurations among the candidates
+and, in parentheses, among all units.}
+\label{tab:counts}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$\pi_{\rm hi}$ & $\pi_{\rm lo}$ & $\chi=20$ & $\chi=40$ & $\chi=80$\\
+\midrule
+0.15 & 0.05 & 4 (800) & 1{,}126 (69{,}971) & 2{,}412 (579{,}071)\\
+0.15 & 0.10 & 29 (1{,}155) & 1{,}561 (99{,}631) & 3{,}328 (815{,}408)\\
+0.30 & 0.05 & 0 (0) & 176 (10{,}446) & 1{,}234 (265{,}731)\\
+0.30 & 0.10 & 0 (0) & 202 (12{,}797) & 1{,}565 (363{,}614)\\
+0.50 & 0.05 & 0 (0) & 6 (726) & 878 (117{,}809)\\
+0.50 & 0.10 & 0 (0) & 6 (813) & 1{,}090 (152{,}353)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Working point and roles}
+We take $\chi=40$, $\zeta=0.6$. Its first-order and multi-order values are
+the closest to \cite{zenodo} among the rows with $\zeta=0.6$, the value of
+V5, without the bursts of $\chi=80$. The scan is coarse, a factor of two in
+$\chi$, and the choice may be refined when the closed loop exists.
+
+\begin{table}[ht]
+\centering\small
+\caption{Chosen configuration at $\chi=40$, $\zeta=0.6$. Unit numbers are
+the identifiers of the recording.}
+\label{tab:roles}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+Quantity & Value\\
+\midrule
+Encoders $a_1,a_2$ & 291, 778; burst probabilities $q=0.44,\ 0.38$\\
+Decoders $j_1,j_2$ & 135, 616; spontaneous rates $1.3,\ 1.6\unit{Hz}$\\
+Intended paths & $\Pi^{\rm x}_{a_1j_1}=0.48$, $\Pi^{\rm x}_{a_2j_2}=0.36$; $\Lambda=2.6,\ 4.2$\\
+Crossed paths & $\Pi^{\rm x}_{a_1j_2}=0.00$, $\Pi^{\rm x}_{a_2j_1}=0.10$; $\Lambda=0.4,\ 0.4$\\
+Between encoders & $\Pi^{\rm x}_{a_1a_2}=0.00$, $\Pi^{\rm x}_{a_2a_1}=0.06$\\
+Rules of Eq.~\eqref{eq:rules} & pass at $\pi_{\rm hi}=0.3$, $\pi_{\rm lo}=0.1$\\
+Separation $S$ & 1.89 on the even repetitions, 1.33 on the odd ones ($G_{a_1}=1.39$, $G_{a_2}=1.33$)\\
+Training pool & 78, 230, 246, 275, 285, 496, 505, 661, 824, 1020\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+One pulse shifts the decoder difference by $1.3$ standard deviations.
+Appendix~\ref{app:training} shows that this is enough for control.
+
+\subsection{Plant and performance in the data of the paper}\label{app:plant}
+The deposit \cite{zenodo} holds 38 experiments. It does not contain the
+source of the plant.
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item \textbf{Time base.} The median interval between logged steps is
+ $0.203\unit{s}$.
+ \item \textbf{Dynamics.} Under full force the logged angle changes its
+ increment by $0.0057\unit{rad}$ per step. With $\tau_p=20\unit{ms}$ this is
+ $14.3\unit{rad\,s^{-2}}$, against $\kappa F_{\max}=14.6$ from
+ Eq.~\eqref{eq:linear}. This was checked on one trajectory.
+ \item \textbf{Shortest episode.} A constant wrong force gives
+ $\theta=\tfrac12\kappa F_{\max}t^2=\theta_{\max}$ after 9.8 steps. The
+ shortest logged episode has 9 steps.
+ \item \textbf{Episode length in steps.} Without training: median 15, 90\%
+ quantile 33 (130 runs). Random patterns: 16 and 37 (67 runs). Adaptive
+ patterns: 18 and 53 (229 runs).
+ \item \textbf{Decoders.} The decoder count per step has median 1 and mean
+ about 2. The median spontaneous rate of the selected units is
+ $5.8\unit{Hz}$.
+\end{itemize}
+
+\subsection{Limits of these results}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item The input weights were fixed during the stimulate phase.
+ \item $N_{\rm conf}$ depends on thresholds that we set.
+ \item The working point was chosen from one coarse scan and one draw of
+ the directions $t_{aj}$.
+ \item Compute used for the stimulation phase: $0.008$ node-hours.
+\end{itemize}
+
+%======================================================================
+\section{Closed loop and training for P006640}\label{app:training}
+The full report with figures is
+\path{tmp/2026_P006640_w0_1Hz_r1_V5rl_take1/report/report_trainRL_V5_take1.pdf}.
+Lengths are given as time balanced in seconds, $0.2\unit{s}\times R_t$.
+$Q_{90}$ is per cycle. All runs together hold $2.48\times10^{6}$ episodes in
+42{,}752 cycles and used $0.79$ of the 2 node-hours.
+
+\subsection{Working point}
+\begin{table}[ht]
+\centering\small
+\caption{Mean time balanced (s) of the organoid with fixed multipliers
+$m_{a_1}=m_{a_2}=m$ of an input map with $\chi=40$, by normalization
+$\sigma_r$. A dash means not run.}
+\label{tab:sigma}
+\begin{tabular}{@{}rrrrrrrr@{}}
+\toprule
+$\sigma_r$ & $m=0$ & 0.25 & 0.4 & 0.5 & 1.0 & 1.5 & 2.0\\
+\midrule
+1 & 6.1 & -- & 9.1 & -- & 9.0 & -- & --\\
+2 & 7.1 & 8.3 & -- & 10.7 & 10.1 & -- & --\\
+4 & 8.0 & 8.7 & -- & 13.0 & 12.3 & -- & --\\
+8 & 8.6 & 9.3 & -- & 13.5 & 16.1 & 13.5 & 10.9\\
+16 & -- & -- & -- & 11.1 & 25.4 & 20.6 & 15.6\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item \textbf{$\sigma_r=1$ leaves no room.} $\bar R$ stays between 7.7 and
+ 9.4 s for both multipliers from 0.6 to 1.4. No training rule could help.
+ \item \textbf{Choice.} $\sigma_r=16$ and $\chi_0=20$, the column $m=0.5$.
+ With $\rho_g=0.9$ the multipliers span the scales 2 to 38. $\delta=3$.
+ \item \textbf{Gain map at the working point} (Eq.~\eqref{eq:gainmap}):
+ $\bar R(1,1)=11.2$ s; the largest value is $\bar R(1.9,1.9)=25.3$ s and
+ the smallest $\bar R(1.9,0.1)=7.5$ s. Both encoders must rise together.
+ \item \textbf{Random controller.} The best of the five has $Q_{90}=12.37$ s
+ with standard deviation 0.92 s, so $R^\star=15.1$ s
+ (Eq.~\eqref{eq:proficient}).
+\end{itemize}
+
+\subsection{Fixed organoid and the run without plasticity}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item \textbf{Control without learning.} With $\delta=0$ the organoid has
+ $Q_{90}=17.4$ s, 40\% above the random controller. The mean force is
+ proportional to the angle with slope 5.5 N/rad, against the $10.8$ N/rad of
+ Section~\ref{sec:loop}: it slows the fall and does not stop it.
+ \item \textbf{No false learning.} With $\delta=0$ the four conditions give
+ $Q_{90}=17.3,\ 17.4,\ 17.2,\ 17.6$ s (none, random, random pairs, adaptive;
+ Kruskal--Wallis $p=0.14$).
+ \item \textbf{Proficiency is passed without learning.} 94\% of these cycles
+ exceed $R^\star$. We add the threshold
+ $R^{\star\star}=\operatorname{mean}+3\operatorname{sd}$ of $Q_{90}$ of the
+ organoid with $\delta=0$, which is $22.1$ s.
+\end{itemize}
+
+\subsection{Training}
+\begin{table}[ht]
+\centering\small
+\caption{Conditions with plasticity, 12 organoids with 32 experiments each.}
+\label{tab:trainres}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Condition & Cycles & Mean time (s) & Mean $Q_{90}$ (s) & Above $R^\star$ (\%) & Above $R^{\star\star}$ (\%)\\
+\midrule
+None & 2{,}304 & 11.4 & 17.9 & 69.7 & 13.2\\
+Random (5 units) & 2{,}304 & 12.3 & 20.5 & 94.4 & 29.6\\
+Random pairs & 2{,}304 & 12.0 & 19.9 & 91.6 & 24.0\\
+Adaptive & 2{,}304 & 12.6 & 21.2 & 95.8 & 35.2\\
+Random pairs, continuous & 4{,}608 & 12.0 & 19.8 & 91.9 & 23.3\\
+Adaptive, continuous & 4{,}608 & 12.7 & 21.4 & 96.0 & 36.8\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[ht]
+\centering\small
+\caption{Differences of the per-organoid mean $Q_{90}$ in the cycled
+experiment, with the Wilcoxon signed-rank test over organoids. The 24 new
+organoids were added after a look at the first 12; their number was fixed
+before the run.}
+\label{tab:traintests}
+\begin{tabular}{@{}ll rrr rrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{New 24} & \multicolumn{3}{c}{All 36}\\
+Condition & against & diff.\ (s) & higher & $p$ & diff.\ (s) & higher & $p$\\
+\midrule
+Adaptive & none & 1.92 & 19 & 0.016 & 2.39 & 30 & $3.6\times10^{-4}$\\
+Random pairs & none & 1.04 & 18 & 0.084 & 1.36 & 28 & 0.005\\
+Adaptive & random pairs & 0.88 & 22 & $1.2\times10^{-6}$ & 1.03 & 34 & $2.9\times10^{-10}$\\
+Adaptive & random (5 units) & 0.73 & 17 & 0.013 & 0.73 & 25 & 0.002\\
+Random (5 units) & random pairs & 0.15 & 13 & 0.81 & 0.30 & 21 & 0.26\\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item \textbf{Patterns help, selection adds to it.} Random pairs raise
+ $Q_{90}$ over no patterns, and adaptive raises it over random pairs in 34
+ of 36 organoids. A repetition of the continuous sets with other random
+ numbers gives the same difference (1.70 against 1.56 s, 12 of 12 each).
+ \item \textbf{When a pattern is delivered matters little.} A random pair
+ after every episode gives 19.5 s against 19.8 s with Eq.~\eqref{eq:dR}.
+ \item \textbf{The condition without patterns is not neutral.} The encoder
+ pulses lower $m_{a_1}$ to 0.86 on average, and the per-organoid $Q_{90}$
+ ranges from 13.1 to 32.0 s.
+ \item \textbf{The rule prefers the patterns that help.} The rank correlation
+ of deliveries with $\hat R_i$ of Eq.~\eqref{eq:predicted} is positive in all
+ 12 organoids, median 0.70. The best tenth of the pairs receives 11\% of the
+ deliveries in the first cycle and 15.5\% in cycles 4 to 8.
+ \item \textbf{Little of the possible gain is realized.} Mean time balanced
+ rises from 11.4 to 12.7 s, 9\% of the way to the best fixed gains.
+ \item \textbf{Memory is in the values.} A rest leaves
+ $e^{-T_{\rm rest}/\tau_w}=10^{-4}$ of a weight. With adaptive training in
+ every cycle $Q_{90}$ still rises from 20.2 s in cycle 1 to 21.7 s in cycles
+ 5 to 12, while random pairs stay at 19.8 s. The values $V_i$ persist; the
+ organoid does not.
+ \item \textbf{Tests over cycles overstate.} Adaptive against none in the
+ first 12 organoids: $p=0.007$ over organoids and $10^{-210}$ over cycles.
+\end{itemize}
+
+\subsection{Reading for the method of the paper}
+The core of the method holds on this model: patterns between episodes change
+the response, and a simple value rule finds patterns that help. Three parts
+of the analysis need care. The proficiency threshold of
+Eq.~\eqref{eq:proficient} can be passed without learning. The comparison of
+adaptive with random quintuples mixes the kind of pattern with the selection.
+Cycles are not independent samples.
+
+\subsection{Limits}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item $\rho_g$, $\delta$, $\chi_0$ and $\sigma_r$ were chosen so that an
+ effect can show. The result is an existence statement.
+ \item All organoids share one idle network and one set of roles.
+ \item $\tau_w=5\unit{min}$ makes every rest a reset by construction.
+ \item Whether real organoids have pattern-specific plasticity of this kind
+ is not addressed.
+\end{itemize}
+
+\begingroup
+\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\bibitem{robbins} A. Robbins et al. (2026).
+\href{https://doi.org/10.1016/j.celrep.2026.116984}{Goal-directed learning in cortical organoids}.
+\emph{Cell Reports} \textbf{45}, 116984.
+\bibitem{v5} J. Balewski and Frontier Labs AIs (2026).
+A reduced model of a synthetic cortical organoid (V5).
+\path{docs/organoid_modelV5.tex}.
+\bibitem{fit} J. Balewski and Frontier Labs AIs (2026).
+Fitting the idle V5 model to a recording.
+\path{docs/fit_idleModelV5.tex}. Report for P006640:
+\path{tmp/2026_P006640_w0_1Hz_r1_V5model_dec19/report/}.
+\bibitem{zenodo} A. Robbins et al. (2025).
+\href{https://doi.org/10.5281/zenodo.17684862}{Goal-directed learning in cortical organoids: experimental data and code}.
+Zenodo.
+\bibitem{barto} A. G. Barto, R. S. Sutton and C. W. Anderson (1983).
+Neuronlike adaptive elements that can solve difficult learning control problems.
+\emph{IEEE Transactions on Systems, Man, and Cybernetics} \textbf{13}, 834--846.
+\end{thebibliography}
+\endgroup
+\end{document}

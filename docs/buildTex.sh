@@ -6,6 +6,7 @@ document_map=(
 1:understanding_robbins2026
 2:organoid_modelV5
 3:fit_idleModelV5
+4:train_RL_plant_modelV5_take1
 )
 
 # Document mapping. Add, remove, or edit an INTEGER:BASENAME entry here.
