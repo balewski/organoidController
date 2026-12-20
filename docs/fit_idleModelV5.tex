@@ -1,0 +1,953 @@
+% Standalone source. Build the model document first (docs/buildTex.sh 2),
+% then this one (docs/buildTex.sh 3). Cross-references to the model document
+% are read from tmp/organoid_modelV5.aux and print as ?? when it is missing.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,enumitem,tabularx,microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{xr-hyper}
+\usepackage[hidelinks]{hyperref}
+\externaldocument[M-]{tmp/organoid_modelV5}[organoid_modelV5.pdf]
+\hypersetup{pdftitle={Fitting the Idle V5 Model to a Recording},
+ pdfauthor={PI Jan Balewski and Frontier Labs AIs},
+ pdfsubject={Initial values of A, C, beta and gamma from spontaneous spikes}}
+\setlength{\emergencystretch}{3em}
+\setlength{\intextsep}{10pt}
+\setcounter{tocdepth}{2}
+\makeatletter
+\renewcommand*\l@section[2]{\@dottedtocline{1}{0em}{1.5em}{\bfseries #1}{#2}}
+\makeatother
+\raggedbottom
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\R}{\mathbb R}
+\newcommand{\tr}{^{\mathsf T}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Meq}[1]{V5~Eq.~(\ref{M-#1})}
+\newcommand{\Msec}[1]{V5~Section~\ref{M-#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\tikzset{
+ box/.style={draw,rounded corners=2pt,align=center,minimum height=12mm,
+   inner sep=3pt,fill=black!3,font=\footnotesize,text width=2.25cm},
+ main/.style={box,fill=blue!6,draw=blue!45!black},
+ later/.style={box,dashed,fill=white},
+ flow/.style={-{Stealth[length=2mm]},semithick}}
+\title{\vspace{-24pt}\textbf{Fitting the Idle V5 Model\\to a Recording}\\[4pt]
+ \large Initial values of $A$, $C$, $\beta$ and $\gamma$ from spontaneous spikes}
+\author{PI Jan Balewski\\
+ \small NERSC, Lawrence Berkeley National Laboratory\\
+ \small Berkeley, CA 94720, USA
+ \and
+ Frontier Labs AIs\\
+ \small Intelligence level: Winter 2026}
+\date{\vspace{-6pt}\today}
+
+\begin{document}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\maketitle
+\vspace{-20pt}
+\begin{abstract}
+The model document \cite{v5}, called V5 below, takes its numerical values
+from illustration. Here we describe how a spontaneous recording fixes the
+four quantities that the idle model needs: the recurrence $A$, the projection
+$C$, and for each neuron the baseline $\beta_i$ and the suppression $\gamma_i$.
+We fit one four-minute window by expectation-maximization with a variational
+Gaussian approximation of the latent trajectory, restart the fit from three
+seeds, and report the result in the coordinates of V5.
+
+The first version of this document planned a Laplace approximation, as in V4.
+A test on simulated spikes showed that it misplaces the slow modes
+(Section~\ref{sec:whynot}), so the method was changed before the fit.
+
+Section~\ref{sec:eval} defines how the fitted model is evaluated. It compares
+freely generated activity with the recording, on the training slice and on a
+slice withheld from the fit, in rates, population counts and bursts. It also
+scores two predictions of the withheld spikes, called H1 and H2. The fit of
+recording P006640 has been run and evaluated with the methods described here.
+Its numbers are in the fit report \cite{report}.
+\end{abstract}
+{\fontsize{9.7}{11.1}\selectfont\setlength{\parskip}{0pt}\tableofcontents}
+
+%======================================================================
+\clearpage
+\section{What does the idle model leave to fit?}
+\subsection{The idle model}
+Without stimulation every command is zero. The input filters, the pairing
+trace and the plastic weights then stay at zero. Only the latent state and
+each neuron's own past spikes generate activity (\Msec{sec:order}). For bins
+$n$ of width $\Delta$, latent modes $x_n\in\R^D$ and neurons $i=1,\ldots,N$,
+three equations remain.
+\begin{align}
+ x_{n+1}&=Ax_n+\varepsilon_n, & \varepsilon_n&\sim\mathcal N(0,I_D),
+ \label{eq:state}\\
+ \eta_{i,n}&=\beta_i+C_ix_n-\gamma_iR_{i,n}, &
+ R_{i,n+1}&=\alpha(\tau_R)R_{i,n}+y_{i,n}, \label{eq:eta}\\
+ \pi_{i,n}&=E_{i,n}\{1-\exp(-\Lambda_{i,n})\}, &
+ \Lambda_{i,n}&=\Delta\lambda_{\rm ref}e^{\eta_{i,n}}. \label{eq:prob}
+\end{align}
+The spike $y_{i,n}\in\{0,1\}$ is a Bernoulli draw with probability
+$\pi_{i,n}$. These are \Meq{eq:spontaneous}, (\ref{M-eq:eta}),
+(\ref{M-eq:rate}) and (\ref{M-eq:spikes}). Here $C_i$ is row $i$ of $C$,
+$\alpha(\tau)=\exp(-\Delta/\tau)$ and $\lambda_{\rm ref}=1\unit{Hz}$. The
+flag $E_{i,n}=0$ blocks a neuron for the absolute refractory time
+$\tau_{\rm abs}$ after each of its spikes, and $E_{i,n}=1$ otherwise. The fit
+omits the clipping of the log intensity, as \Msec{sec:match} prescribes.
+
+\subsection{Fitted and fixed quantities}
+\begin{table}[ht]
+\centering\small
+\caption{The four fitted quantities. Counts use $N=110$ neurons and $D=4$ modes.}
+\label{tab:unknowns}
+\begin{tabularx}{\linewidth}{@{}lllY@{}}
+\toprule
+Quantity & Size & Count & Role\\
+\midrule
+$A$ & $D\times D$ & 16 & Recurrence of the latent modes\\
+$C$ & $N\times D$ & 440 & Projection of the modes to each neuron's log intensity\\
+$\beta$ & $N$ & 110 & Baseline log intensity\\
+$\gamma$ & $N$ & 110 & Suppression by the neuron's own recent spikes, $\gamma_i\ge0$\\
+\midrule
+Total & & 676 & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+We fix $\Delta=1\unit{ms}$, $\tau_{\rm abs}=4\unit{ms}$, $\tau_R=15\unit{ms}$
+and the number of modes $D=4$. The noise covariance is the identity, which
+sets the scale of $C$ (\Msec{sec:match}). The input map, the input scale and
+all plasticity parameters do not enter the idle model. They need stimulation
+data and are not fitted here.
+
+\subsection{The procedure at a glance}
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+ \node[box] (raw) {Recording\\spike times};
+ \node[main,right=of raw] (prep) {Preprocessing\\Section~\ref{sec:data}};
+ \node[main,right=of prep] (fit) {Three fits\\Sections~\ref{sec:estep}--\ref{sec:run}};
+ \node[main,right=of fit] (rep) {Coordinates and spread\\Section~\ref{sec:report}};
+ \node[box,right=of rep] (out) {Initial values\\for V5};
+ \node[main,below=7mm of rep] (val) {Evaluation\\Section~\ref{sec:eval}};
+ \draw[flow] (raw)--(prep);
+ \draw[flow] (prep)--(fit);
+ \draw[flow] (fit)--(rep);
+ \draw[flow] (rep)--(out);
+ \draw[flow] (rep)--(val);
+ \draw[flow] (prep.south) |- (val.west);
+\end{tikzpicture}
+\caption{Each step writes one archive that the next step reads
+(Section~\ref{sec:files}). The evaluation changes no fitted value.}
+\label{fig:pipeline}
+\end{figure}
+The result replaces the illustrative $A$, $C$, $\beta_i$ and $\gamma_i$ of
+\Msec{sec:defaults}. It is a starting point for the V5 simulator.
+Section~\ref{sec:eval} measures how well it describes the preparation.
+
+%======================================================================
+\section{Which spikes enter the fit?}\label{sec:data}
+\subsection{The first recording}
+\begin{table}[ht]
+\centering\small
+\caption{The recording used for the first fit.}
+\label{tab:recording}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+Property & Value\\
+\midrule
+Preparation & Primary neuron culture from a B6J mouse, no drug\\
+Label & P006640, well 0, recording 1\\
+Duration and sampling & $1799.03\unit{s}$ at $20\unit{kHz}$\\
+Sorted units and spikes & 429 units, 761{,}793 spikes\\
+Input files & \texttt{spike\_times.npy}, \texttt{metrics\_curated.xlsx}\\
+Location & \path{/global/cfs/cdirs/m2043/causal_inference/balewski/data/2026-11-02/P006640_data1/analysis-preparation/well000}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+The preparation is a dissociated culture and not an organoid. V5 applies the
+same equations to both (\Msec{sec:match}). Acquisition metadata are absent,
+so we treat the exported spike times as one continuous recording.
+
+\subsection{Which units?}
+We reuse the unit list frozen in the earlier V4 analysis of this recording.
+That analysis removed 3 presumed duplicate units, kept units firing between
+1 and $25\unit{Hz}$, and dropped units closer than $25\unit{\mu m}$ to a
+retained unit. It left $N=110$ units with rates from 1.02 to
+$12.4\unit{Hz}$ and a median of $2.0\unit{Hz}$. The V5 code stores the list
+of unit identifiers and does not repeat the screening.
+
+The rates behind this list were computed over the first $1494\unit{s}$,
+which include the validation slice of Table~\ref{tab:slices}. No fitted
+parameter uses that slice.
+
+\subsection{Bins and the absolute refractory time}
+A spike at time $t$ falls in bin $n=\lfloor t/\Delta\rfloor$. Several spikes
+of one unit in one bin count as one. Before any further step, the binned
+array must reproduce the V4 archive of the same units exactly.
+
+V5 gives probability zero to a spike in a blocked bin. The recording contains
+such spikes (Table~\ref{tab:gaps}), so preprocessing deletes them. For each
+unit we scan its spikes in time order. A spike in bin $n$ is kept if
+\begin{equation}
+ n-n_{\rm last}\ \ge\ \tau_{\rm abs}/\Delta=4,
+ \label{eq:keep}
+\end{equation}
+where $n_{\rm last}$ is the bin of the last kept spike of that unit. Otherwise
+it is deleted. The filter acts on the whole recording, including the
+validation slice.
+
+\begin{table}[ht]
+\centering\small
+\caption{Close spike pairs of the same unit among the 110 units in the first
+$1494\unit{s}$, which hold 447{,}941 spikes.}
+\label{tab:gaps}
+\begin{tabularx}{.78\linewidth}{@{}Yr@{}}
+\toprule
+Quantity & Count\\
+\midrule
+Pairs 1 bin apart & 110\\
+Pairs 2 bins apart & 8{,}766\\
+Pairs 3 bins apart & 31{,}249\\
+Spikes deleted by Eq.~\eqref{eq:keep} & 29{,}894 (6.7\%)\\
+Units losing at least one spike & 95\\
+Units losing more than 5\% of their spikes & 35\\
+\bottomrule
+\end{tabularx}
+\end{table}
+The most affected units lose about 28\% of their spikes. The unit list is not
+revised after deletion, so a unit may end below $1\unit{Hz}$. The archive
+records $\tau_{\rm abs}$, $\Delta$ and the number of deleted spikes per unit.
+Later steps read $\tau_{\rm abs}$ from the archive and never set it themselves.
+
+\subsection{Time slices}
+\begin{table}[ht]
+\centering\small
+\caption{Use of the recording. Spike counts are for the 110 units, before and
+after deletion by Eq.~\eqref{eq:keep}. Bursts follow Eq.~\eqref{eq:burst} and
+are counted after deletion.}
+\label{tab:slices}
+\begin{tabularx}{\linewidth}{@{}llrrY@{}}
+\toprule
+Slice & Interval (s) & Spikes before & after & Use\\
+\midrule
+Skipped & 0 to 300 & & & Activity in the first 3 min is about 10\% lower\\
+Training & 300 to 540 & 75{,}452 & 70{,}080 & The fit, 47 bursts\\
+Validation & 540 to 780 & 70{,}805 & 65{,}952 & Section~\ref{sec:eval}, 47 bursts\\
+Unused & 780 to 1494 & & & Available for later checks\\
+Sealed & 1494 to 1799 & & & Never read\\
+\bottomrule
+\end{tabularx}
+\end{table}
+The training window holds $T=240{,}000$ bins. Population bursts recur about
+every $5\unit{s}$: the median interval is $5.05\unit{s}$ and 80\% of the
+intervals lie between 2.2 and $7.4\unit{s}$. This rhythm sets the slowest
+timescale that the fit must be allowed to reach (Section~\ref{sec:cap}).
+
+\subsection{History and eligibility}
+The history $R_{i,n}$ and the flag $E_{i,n}$ follow from the kept spikes
+alone. The code builds them from $2\unit{s}$ before the training window. The
+history then starts from zero at $298\unit{s}$, which leaves an error factor
+of $e^{-2/0.015}$ at $300\unit{s}$. The flag is exact after three bins.
+
+%======================================================================
+\section{How are the hidden states inferred?}\label{sec:estep}
+The fit alternates two steps. This section holds the parameters
+$\theta=(A,C,\beta,\gamma)$ fixed and approximates the distribution of the
+latent trajectory $X=(x_0,\ldots,x_{T-1})$ of the training window given the
+spikes. Section~\ref{sec:mstep} then updates $\theta$. The approximation is a
+Gaussian chosen to maximize a lower bound on the log evidence
+\cite{opper}. Both steps raise the same bound, so it cannot decrease.
+
+\subsection{Likelihood of one bin}
+For an eligible bin the log probability of the observed $y$, its slope and
+its negative curvature in $\eta$ are
+\begin{align}
+ \ell(y,\eta)&=y\ln(1-e^{-\Lambda})-(1-y)\Lambda,\qquad
+ \Lambda=\Delta\lambda_{\rm ref}e^{\eta},\label{eq:ell}\\
+ s(y,\eta)&=\frac{\partial\ell}{\partial\eta}
+   =y\frac{\Lambda}{e^{\Lambda}-1}-(1-y)\Lambda,\label{eq:score}\\
+ w(y,\eta)&=-\frac{\partial^2\ell}{\partial\eta^2}
+   =y\frac{\Lambda e^{-\Lambda}(\Lambda-1+e^{-\Lambda})}{(1-e^{-\Lambda})^2}
+    +(1-y)\Lambda\ \ge 0.\label{eq:curv}
+\end{align}
+A blocked bin has $y=0$ with certainty and contributes nothing. We therefore
+multiply each term by $E_{i,n}$.
+
+\subsection{The lower bound}
+Let $\Sigma$ be the stationary covariance of the latent state,
+$\Sigma=A\Sigma A\tr+I_D$ (\Meq{eq:cov}), and let $x_0\sim\mathcal N(0,\Sigma)$.
+The prior of the trajectory is then Gaussian with zero mean. Its precision
+$K$ couples only neighbouring bins,
+\begin{equation}
+ X\tr KX=x_0\tr\Sigma^{-1}x_0+\sum_{n=0}^{T-2}\|x_{n+1}-Ax_n\|_2^2 .
+ \label{eq:prior}
+\end{equation}
+We approximate the distribution of $X$ given the spikes by a Gaussian $q$
+with mean $\widehat X=(\widehat x_0,\ldots,\widehat x_{T-1})$ and precision
+$\mathcal H$. Under $q$ the log intensity of neuron $i$ in bin $n$ is Gaussian
+with mean $b_{i,n}$ and variance $v_{i,n}$,
+\begin{equation}
+ b_{i,n}=\beta_i+C_i\widehat x_n-\gamma_iR_{i,n},\qquad
+ v_{i,n}=C_iV_nC_i\tr,\qquad V_n=\operatorname{Cov}_q(x_n).
+ \label{eq:bv}
+\end{equation}
+Write $\E_q$ for the average over $q$ and put bars on the averaged one-bin
+terms: $\bar\ell_{i,n}=\E_q\,\ell(y_{i,n},\eta_{i,n})$, and likewise
+$\bar s_{i,n}$ and $\bar w_{i,n}$. For any such $q$ the log evidence of the
+training spikes is at least
+\begin{equation}
+ \mathcal L(\theta,q)=\sum_{n,i}E_{i,n}\bar\ell_{i,n}
+  -\tfrac12\widehat X\tr K\widehat X
+  -\tfrac12\operatorname{tr}\!\bigl(K\mathcal H^{-1}\bigr)+\tfrac{TD}{2}
+  -\tfrac12\ln\det\Sigma-\tfrac12\ln\det\mathcal H .
+ \label{eq:evidence}
+\end{equation}
+We call $\mathcal L$ the evidence. It is a lower bound and not the log
+evidence itself. We monitor it during the fit and use it to rank the three
+starts.
+
+\subsection{The best Gaussian}
+The bound is highest when the mean and the precision satisfy
+\begin{equation}
+ K\widehat X=\Bigl(\sum_iE_{i,n}\bar s_{i,n}C_i\tr\Bigr)_{n=0,\ldots,T-1},
+ \qquad
+ \mathcal H=K+\operatorname{blockdiag}_n\Bigl(\sum_iE_{i,n}\bar w_{i,n}
+   C_i\tr C_i\Bigr).
+ \label{eq:fixed}
+\end{equation}
+These are the equations of the most probable trajectory, with slope and
+curvature averaged over $q$ instead of taken at one point. The averages
+depend on $q$ only through $b_{i,n}$ and $v_{i,n}$. For a silent bin they are
+exact,
+\begin{equation}
+ \bar\ell_{i,n}=-\bar\Lambda_{i,n},\qquad \bar s_{i,n}=-\bar\Lambda_{i,n},
+ \qquad \bar w_{i,n}=\bar\Lambda_{i,n},\qquad
+ \bar\Lambda_{i,n}=\Delta\lambda_{\rm ref}\exp(b_{i,n}+v_{i,n}/2).
+ \label{eq:silent}
+\end{equation}
+For a bin with a spike we use 16-node Gauss-Hermite quadrature in the scalar
+$\eta_{i,n}$.
+
+We solve Eq.~\eqref{eq:fixed} by repeated passes. One pass holds the
+variances $v$ fixed and does three things.
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+ \item It forms $\mathcal H$ and takes one Newton step in the mean,
+ $\mathcal H\,\delta X=g$, $\widehat X\leftarrow\widehat X+\vartheta\,\delta X$,
+ where $g$ is the right side of the first equation minus its left side. The
+ step length $0<\vartheta\le1$ limits the
+ move to three stationary standard deviations and is halved until the bound
+ at fixed $v$ does not decrease.
+ \item It reads the blocks $V_n$ and
+ $V_{n+1,n}=\operatorname{Cov}_q(x_{n+1},x_n)$ from the banded Cholesky factor
+ of $\mathcal H$ and computes new variances $v^{\rm new}_{i,n}=C_iV_nC_i\tr$.
+ \item It moves the variances part of the way,
+ $v\leftarrow v+\kappa\,(v^{\rm new}-v)$. The factor $\kappa$ follows Aitken's
+ rule from two successive differences and is kept between 0.1 and 1. Without
+ it the variances oscillate.
+\end{enumerate}
+$\mathcal H$ couples only neighbouring bins, so a pass costs one banded
+factorization that grows linearly with $T$. The search is accepted when no
+component of the Newton step exceeds $10^{-5}$ and no variance changes by
+more than $10^{-4}$, within at most 80 passes. The first search after a start
+or restart has no earlier variances and may take 400. Each search starts
+from the mean and the variances of the previous iteration.
+
+\subsection{Why not the Laplace approximation?}\label{sec:whynot}
+V4 and the first version of this plan used the Laplace approximation
+\cite{smith,macke}: $\widehat X$ is the most probable trajectory, and
+$\mathcal H$ is the curvature at that point. It is accurate when the latent
+variance $v_{i,n}$ is small. With a slow mode it is not. The factor
+$e^{v/2}$ of Eq.~\eqref{eq:silent} then matters, and the most probable
+trajectory lies below the mean trajectory.
+
+\begin{table}[ht]
+\centering\small
+\caption{Recovery of known parameters from simulated spikes of the idle model:
+40 units, two modes, 60{,}000 bins. Both methods use the same data, start and
+parameter updates. Decay times are in bins.}
+\label{tab:whynot}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}
+\toprule
+Quantity & True & Variational & Laplace\\
+\midrule
+Decay times of the two modes & 199.5, 32.8 & 163.0, 41.8 & 66.4, 66.4\\
+$\|A\|_2$ & 1.046 & 1.041 & 0.995\\
+Iterations in which the evidence fell & & 0 of 246 & 143 of 149\\
+Offset of the inferred trajectory, in stationary standard deviations & & 0.003 & 0.077\\
+\bottomrule
+\end{tabularx}
+\end{table}
+The Laplace fit loses the slow mode and the transient amplification, the two
+properties this fit is meant to deliver. Its evidence is not a bound, and it
+falls during the fit. On the recording the Laplace fits behaved the same
+way: their evidence peaked within 40 iterations and then fell, and two of
+three starts drifted to the cap \cite{report}. The variational method costs
+about the same per iteration. The code no longer contains the Laplace method.
+
+%======================================================================
+\section{How are the parameters updated?}\label{sec:mstep}
+The updates use the Gaussian $q$ of Section~\ref{sec:estep}. Each update
+raises the bound of Eq.~\eqref{eq:evidence} and need not maximize it.
+
+\subsection{Recentring}
+The log intensities do not change if a constant vector $m$ is subtracted
+from every $\widehat x_n$ and $Cm$ is added to $\beta$. Only the prior term
+of the bound changes. We choose the $m$ that maximizes it. With $B=I_D-A$ it
+solves
+\begin{equation}
+ \bigl((T-1)B\tr B+\Sigma^{-1}\bigr)m
+  =B\tr\sum_{n=0}^{T-2}(\widehat x_{n+1}-A\widehat x_n)+\Sigma^{-1}\widehat x_0,
+ \qquad \widehat x_n\leftarrow\widehat x_n-m,\quad \beta\leftarrow\beta+Cm .
+ \label{eq:recentre}
+\end{equation}
+Without this step a slow mode and the baselines trade a common offset over
+hundreds of iterations.
+
+\subsection{The recurrence}
+Collect four sums over the training window,
+\begin{equation}
+\begin{aligned}
+ S_{00}&=\sum_{n=0}^{T-2}(\widehat x_n\widehat x_n\tr+V_n), &
+ S_{10}&=\sum_{n=0}^{T-2}(\widehat x_{n+1}\widehat x_n\tr+V_{n+1,n}),\\
+ S_{11}&=\sum_{n=1}^{T-1}(\widehat x_n\widehat x_n\tr+V_n), &
+ M_0&=\widehat x_0\widehat x_0\tr+V_0 .
+\end{aligned}
+ \label{eq:sums}
+\end{equation}
+For this one step we let the noise covariance be a free matrix $Q$ instead
+of the identity \cite{liu}. Let $\Sigma_Q=A\Sigma_QA\tr+Q$, let $k_A$ be a
+small ridge weight and $\rho(A)$ the largest eigenvalue magnitude. The
+objective for $A$ and $Q$ includes the stationary start, because $\Sigma_Q$
+depends on both.
+\begin{equation}
+\begin{aligned}
+ Q_A(A,Q)=&-\tfrac{T-1}{2}\ln\det Q
+  -\tfrac12\operatorname{tr}\!\bigl(Q^{-1}S_\varepsilon(A)\bigr)
+  -\tfrac12\ln\det\Sigma_Q-\tfrac12\operatorname{tr}(\Sigma_Q^{-1}M_0)
+  -\tfrac{k_A}{2}\|A\|_F^2,\\
+ S_\varepsilon(A)=&\ S_{11}-AS_{10}\tr-S_{10}A\tr+AS_{00}A\tr,
+ \qquad \rho(A)<\rho_{\max}.
+\end{aligned}
+ \label{eq:QA}
+\end{equation}
+We propose $A^\star=S_{10}(S_{00}+k_AI_D)^{-1}$ and
+$Q^\star=S_\varepsilon(A^\star)/(T-1)$. If $\rho(A^\star)\ge\rho_{\max}$ we
+shrink $A^\star$ to just below the cap. We then move from the current
+$(A,I_D)$ toward $(A^\star,Q^\star)$ by the largest fraction $2^{-k}$,
+$k=0,1,\ldots$, that does not lower $Q_A$.
+
+A change of latent coordinates restores identity noise. With $Q=LL\tr$,
+\begin{equation}
+ A\leftarrow L^{-1}AL,\qquad C\leftarrow CL,\qquad
+ \widehat x_n\leftarrow L^{-1}\widehat x_n,\qquad
+ V_n\leftarrow L^{-1}V_nL^{-\mathsf T}.
+ \label{eq:expand}
+\end{equation}
+The spike probabilities and the eigenvalues of $A$ are unchanged. The model
+remains that of Eq.~\eqref{eq:state}. The step lets the scale and shear of
+the latent coordinates move together with $A$ in one update, which shortens
+the fit.
+
+\subsection{Projection, baseline and suppression}
+Each neuron has its own objective in the $D+2$ numbers
+$(\beta_i,C_i,\gamma_i)$, with ridge weights $k_C$ and $k_\gamma$,
+\begin{equation}
+ Q_i=\sum_{n=0}^{T-1}E_{i,n}\,\E_q\,\ell(y_{i,n},\eta_{i,n})
+   -\tfrac{k_C}{2}\|C_i\|_2^2-\tfrac{k_\gamma}{2}\gamma_i^2,
+   \qquad\gamma_i\ge0 .
+ \label{eq:Qi}
+\end{equation}
+The average uses $b_{i,n}$ and $v_{i,n}$ of Eq.~\eqref{eq:bv} as functions of
+$(\beta_i,C_i,\gamma_i)$, exactly for silent bins (Eq.~\ref{eq:silent}) and
+by 16-node Gauss-Hermite quadrature for bins with a spike. All neurons are
+updated in parallel by damped Newton steps, at most 12 per update. A
+suppression $\gamma_i$ that would turn negative is held at zero. The baseline
+$\beta_i$ carries no penalty.
+
+%======================================================================
+\section{How does a fit start, stop and restart?}\label{sec:run}
+\subsection{A reference without latent modes}
+We first fit $\beta_i$ and $\gamma_i$ with $D=0$, where each neuron depends
+only on its own history. This maximizes Eq.~\eqref{eq:Qi} without $C_i$. The
+result starts $\beta$ and $\gamma$ in every latent fit. It also serves later
+as the baseline against which predictions are scored.
+
+\subsection{Three starts}
+We count the training spikes of each unit in $20\unit{ms}$ blocks, take the
+logarithm of the counts plus one half, subtract each unit's mean, and compute
+a singular value decomposition. Its leading $D$ patterns across units form
+the columns of an $N\times D$ matrix $W$.
+
+Let $O_s$ be a $D\times D$ orthogonal matrix and $a_q$ a starting decay factor
+for mode $q$, with stationary standard deviation $\sigma_q=(1-a_q^2)^{-1/2}$.
+Each start $s$ begins from
+\begin{equation}
+ A^{(0)}=\operatorname{diag}(a_1,\ldots,a_D)+\tfrac{0.004}{\sqrt D}\,G_A,
+ \qquad
+ C^{(0)}=WO_s\operatorname{diag}(0.15/\sigma_q)+0.2\,\tfrac{\|C\|_F}{\sqrt{ND}}\,G_C .
+ \label{eq:start}
+\end{equation}
+$G_A$ and $G_C$ hold independent standard Gaussian numbers drawn from seed
+$s$, and $\|C\|_F$ is the norm of the first term of $C^{(0)}$. The three
+starts differ as follows.
+\begin{table}[ht]
+\centering\small
+\caption{The three starts. A decay factor $a$ corresponds to the decay time
+$-\Delta/\ln a$.}
+\label{tab:starts}
+\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule
+Seed & Starting decay times & Rotation $O_s$\\
+\midrule
+101 & $33\unit{ms}$ for every mode ($a_q=0.97$), as in V4 & Identity\\
+202 & Drawn log-uniformly between $30\unit{ms}$ and $3\unit{s}$ & Random\\
+303 & Drawn log-uniformly between $30\unit{ms}$ and $3\unit{s}$ & Random\\
+\bottomrule
+\end{tabularx}
+\end{table}
+Seed 101 repeats the start that converged reliably in V4. Seeds 202 and 303
+place the modes at different timescales, so that the three fits do not begin
+at nearly the same point.
+
+\subsection{Iteration and stopping}
+One iteration infers the Gaussian $q$ (Section~\ref{sec:estep}), records
+$\mathcal L$, recentres, updates $A$ and then updates $(\beta,C,\gamma)$
+(Section~\ref{sec:mstep}). Every iteration writes a checkpoint.
+
+Let $\mathcal L_k$ be the evidence at iteration $k$. The agreed rule calls a
+fit converged when it has run at least 40 iterations and the last 20 changes
+all satisfy
+\begin{equation}
+ \frac{|\mathcal L_k-\mathcal L_{k-1}|}{1+|\mathcal L_{k-1}|}<1.5\times10^{-4}.
+ \label{eq:stop}
+\end{equation}
+With $|\mathcal L|\approx3\times10^{5}$ this allows gains of 46 nats per
+iteration. In the test of Table~\ref{tab:whynot} the rule held at iteration
+40, when the slow decay time was still 145 bins against 199.5 true. We
+therefore record the first iteration at which the agreed rule holds and let
+the fit run on until the last 20 gains all satisfy the stricter rule
+\begin{equation}
+ |\mathcal L_k-\mathcal L_{k-1}|<0.01 .
+ \label{eq:strict}
+\end{equation}
+A fit stops at the latest after 600 iterations, and at once when a
+trajectory search fails. A fit that reaches the limit under the agreed rule
+but not the stricter one counts as converged, and the report states its last
+gain. Convergence means that the evidence has settled. It does not prove a
+global maximum.
+
+\begin{table}[ht]
+\centering\small
+\caption{Settings of the fit and, below the line, of the evaluation. The
+ridge weights, the quadrature, the trajectory tolerance, the agreed stopping
+rule and the settings of H1 and H2 repeat V4.}
+\label{tab:settings}
+\begin{tabularx}{\linewidth}{@{}lYl@{}}
+\toprule
+Symbol & Meaning & Value\\
+\midrule
+$\Delta,\tau_{\rm abs},\tau_R$ & Bin width, absolute refractory time, history decay & $1,\ 4,\ 15\unit{ms}$\\
+$N,D,T$ & Units, latent modes, training bins & $110,\ 4,\ 240{,}000$\\
+$\rho_{\max}$ & Cap on the largest eigenvalue magnitude of $A$ & 0.9999\\
+$k_A,k_C,k_\gamma$ & Ridge weights & $0.001,\ 0.001,\ 0.01$\\
+ & Quadrature nodes for bins with a spike & 16\\
+ & Trajectory search: tolerance of the mean and of the variances, limit & $10^{-5}$, $10^{-4}$, 80 passes\\
+ & Agreed rule: minimum iterations, window, relative tolerance & 40, 20, $1.5\times10^{-4}$\\
+ & Stricter rule: window, absolute tolerance, iteration limit & 20, 0.01, 600\\
+ & Seeds & 101, 202, 303\\
+\midrule
+ & Generation: runs per slice, warm-up & 5, $2\unit{s}$\\
+ & Burst: window, threshold $c_{\rm burst}$ & $50\unit{ms}$, 60 spikes\\
+ & H1: folds, quadrature nodes of the readout & 5, 32\\
+ & H2: lead $h$, particles $M$, seeds, filter warm-up & 10 bins, 512, 401 and 402, $10\unit{s}$\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Why this cap?}\label{sec:cap}
+V5 asks for a cap whose decay time exceeds the slowest rhythm of interest
+(\Msec{sec:match}). Here that rhythm is the $5\unit{s}$ interval between
+bursts. The V4 fits used caps of 0.99 and 0.998, with decay times of 0.1
+and $0.5\unit{s}$, and their slowest eigenvalue landed on the cap in both
+cases. We therefore set $\rho_{\max}=0.9999$, a decay time of $10\unit{s}$.
+
+A slow mode makes $\Sigma$ large. In an earlier recording a fit at this cap
+overpredicted spike counts by about one half. Section~\ref{sec:gen}
+therefore compares generated and recorded counts.
+
+\subsection{When do we stop and report?}
+In each case below we stop, keep every file and report to the PI. Nothing is
+refitted automatically.
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+ \item The binned spikes do not reproduce the V4 archive.
+ \item A fit ends unconverged under the agreed rule of Eq.~\eqref{eq:stop}.
+ \item The slowest eigenvalue of a converged fit sits on the cap,
+ $\rho(A)>\rho_{\max}-10^{-6}$.
+ \item A converged fit lacks transient amplification, $\|A\|_2\le1$
+ (\Meq{eq:nonnormal}).
+ \item The next job could exceed the compute budget of
+ Section~\ref{sec:files}.
+\end{enumerate}
+
+%======================================================================
+\section{How are the results reported?}\label{sec:report}
+\subsection{The coordinates of V5}
+The fit returns $A$ and $C$ in arbitrary rotated coordinates. V5 fixes them:
+$A$ is upper triangular, up to $2\times2$ blocks for complex eigenvalue
+pairs, with eigenvalue magnitudes decreasing along the diagonal
+(\Msec{sec:match}). We compute the orthogonal matrix $O$ of this ordered real
+Schur form and report
+\begin{equation}
+ A'=OAO\tr,\qquad C'=CO\tr .
+ \label{eq:canon}
+\end{equation}
+We then flip the sign of a mode where needed so that every column of $C'$
+has a nonnegative sum. The values $\beta_i$ and $\gamma_i$ do not depend on
+coordinates.
+
+\subsection{Quantities that do not depend on coordinates}
+For each fit we report the eigenvalues $\lambda_q$ of $A$ with their decay
+times $-\Delta/\ln|\lambda_q|$ and oscillation frequencies
+$\arg(\lambda_q)/(2\pi\Delta)$. We report $\rho(A)$, $\|A\|_2$, the largest
+$\|A^k\|_2$ over $k\ge1$, and the entries of $A'$ above its diagonal blocks.
+These decide the three properties of \Meq{eq:nonnormal}. For each neuron we
+report $\beta_i$, $\gamma_i$ and the standard deviation
+$(C_i\Sigma C_i\tr)^{1/2}$ of its shared log drive.
+
+\subsection{Spread across the three starts}
+The fit with the highest final $\mathcal L$ among the converged starts
+supplies the reported values. Validation data play no part in this choice.
+We write $\theta^\star=(A',C',\beta,\gamma)$ for these values.
+
+Coordinate-free quantities are compared directly: decay times, $\|A\|_2$,
+$\beta_i$, $\gamma_i$, and the $N\times N$ matrix $C\Sigma C\tr$. To compare
+entries of $A$ and $C$ we first rotate each other fit onto the selected one.
+For fit $s$ we take the orthogonal matrix $U_s$ that minimizes
+$\|C_sU_s\tr-C_{\rm sel}\|_F$ and compare $U_sA_sU_s\tr$ and $C_sU_s\tr$ with
+the selected fit. For every reported number we give the selected value and
+the minimum, maximum and standard deviation over the three starts.
+
+This spread measures how much the result depends on the starting point. All
+three fits use the same spikes, so it does not include the uncertainty from
+the finite length of the recording. It is a lower bound on the uncertainty
+of the parameters.
+
+%======================================================================
+\section{How is the fitted model evaluated?}\label{sec:eval}
+The evaluation holds $\theta^\star$ fixed. It asks four questions
+(Table~\ref{tab:evals}). None has a pass or fail threshold. The PI decides
+whether the values are usable.
+\begin{table}[ht]
+\centering\small
+\caption{The evaluations. ``Train'' is the training slice and ``valid'' the
+validation slice of Table~\ref{tab:slices}, which no fitted value has seen.}
+\label{tab:evals}
+\begin{tabularx}{\linewidth}{@{}lYlY@{}}
+\toprule
+Name & Question & Data & Result\\
+\midrule
+State-given counts & With the latent state inferred from the spikes, are the
+spike counts right? & Train & Ratio of expected to recorded counts
+(Section~\ref{sec:given})\\
+Generation & Does the model, run freely, produce activity like the
+recording? & Train, valid & Rates, population counts and bursts
+(Section~\ref{sec:gen})\\
+H1 & Can the visible neurons predict the spikes of held-out neurons? & Valid &
+Gain in bits per spike (Section~\ref{sec:hone})\\
+H2 & Can the population predict spikes 10 bins ahead? & Valid & Gain in bits
+per spike (Section~\ref{sec:htwo})\\
+\bottomrule
+\end{tabularx}
+\end{table}
+H1 and H2 are the scores that the V4 analysis calls A1 and A2. We rename them
+so that they cannot be confused with the recurrence $A$.
+
+\subsection{Counts given the inferred state}\label{sec:given}
+Let $q$ be the Gaussian of Section~\ref{sec:estep} for the training slice at
+$\theta^\star$. The expected spike count of neuron $i$ is
+\begin{equation}
+ \bar n_i=\sum_{n}E_{i,n}\,\E_q\bigl\{1-\exp(-\Lambda_{i,n})\bigr\},
+ \label{eq:given}
+\end{equation}
+computed by 16-node Gauss-Hermite quadrature with $b_{i,n}$ and $v_{i,n}$ of
+Eq.~\eqref{eq:bv}. We report $\bar n_i$ over the recorded count for each
+neuron, and the same ratio summed over neurons inside and outside burst
+windows (Eq.~\ref{eq:burst}). This tests the projection, the baselines and
+the suppression. It does not test the latent dynamics, because the state is
+taken from the data.
+
+We also ask whether the inferred state looks like a draw from the model. The
+model says that $x_n$ is Gaussian with covariance $\Sigma$. We report the
+second moment of the inferred trajectory relative to $\Sigma$, and the
+distribution of the population log drive
+$z_n=\bar c\,\widehat x_n/(\bar c\,\Sigma\,\bar c\tr)^{1/2}$, where $\bar c$
+is the mean row of $C$. Under the model $z_n$ is standard normal.
+
+\subsection{Free-running generation}\label{sec:gen}
+We run the idle model of V5 as a generator, with nothing taken from the data
+except $\theta^\star$. The latent state starts from a stationary draw
+$x_0\sim\mathcal N(0,\Sigma)$ and all histories start at zero. A warm-up of
+$2\unit{s}$ is discarded. The run includes the clipping of the log intensity
+to $[\eta_{\min},\eta_{\max}]=[-8,6]$ and the absolute refractory time
+(\Meq{eq:rate}). Each run has the length of the slice it is compared with,
+and we make five runs with different random numbers for each slice.
+
+\paragraph{Bursts.}
+V5 imposes no burst mechanism and asks that model and recording be compared
+with one event definition (\Msec{sec:burst}). Let $c_m$ be the number of
+spikes of all neurons in the $m$th consecutive window of $50\unit{ms}$. A
+burst is a maximal run of consecutive windows with
+\begin{equation}
+ c_m\ \ge\ c_{\rm burst}=60 .
+ \label{eq:burst}
+\end{equation}
+Its duration is the number of windows times $50\unit{ms}$. The interval
+between two bursts runs from start to start. A neuron participates in a burst
+if it fires at least once during it. The threshold of 60 spikes belongs to
+this recording, where the median window holds 5 spikes.
+
+\paragraph{Quantities compared.}
+For the recording and for each run we report the following.
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+ \item The total number of spikes, and for each neuron the ratio of generated
+ to recorded mean rate.
+ \item The distribution of $c_m$: its mean, median, 99th percentile and
+ maximum.
+ \item The number of bursts, their mean duration, the median interval between
+ them, the mean fraction of participating neurons, and the mean of the
+ largest $c_m$ within a burst. These are the four comparisons that V5
+ proposes, plus the height.
+ \item The fraction of spikes and of time that falls into burst windows.
+\end{itemize}
+On the training slice we also report the fraction of unit-bins in which
+clipping changes the log intensity, and we repeat the runs without clipping
+to see what clipping changes.
+
+The same generator and burst definition apply to both slices. The training
+slice shows whether the fit reproduces the data it used. The validation
+slice shows the same for data it did not use. Intervals, participation and
+burst heights are reported for the validation slice only.
+
+\subsection{H1: held-out neurons}\label{sec:hone}
+H1 hides a group of neurons and predicts their spikes from the others during
+the validation slice. It tests whether the latent state is shared across
+neurons in the way $C$ says.
+
+\paragraph{Folds.}
+We split the $N$ neurons into five folds of nearly equal size and total rate.
+Neurons are taken in order of decreasing training rate, and each goes to the
+fold with the smallest total rate so far. Every neuron is held out exactly
+once.
+
+\paragraph{Prior at the start of the slice.}
+Let $\widehat x_{\rm end}$ and $V_{\rm end}$ be the mean and covariance of the
+last training bin under the Gaussian $q$ of the training slice at
+$\theta^\star$. At the last bin this Gaussian uses only past spikes. One step
+of the recurrence gives the prior of the first validation bin,
+\begin{equation}
+ m_0=A\widehat x_{\rm end},\qquad P_0=AV_{\rm end}A\tr+I_D .
+ \label{eq:boundary}
+\end{equation}
+All neurons contribute to this prior, but only through training spikes. It is
+the same for every fold.
+
+\paragraph{State from the visible neurons.}
+For a held fold $\mathcal F$ we infer the Gaussian $q_{\mathcal F}$ of the
+whole validation slice exactly as in Section~\ref{sec:estep}, with two
+changes. The sum over neurons runs over $i\notin\mathcal F$ only, and the
+first state has the prior $\mathcal N(m_0,P_0)$ instead of
+$\mathcal N(0,\Sigma)$. The search starts from zero. Visible spikes before
+and after a bin both inform the state in that bin, so H1 is a reconstruction
+and not a forecast.
+
+\paragraph{Readout.}
+For a held neuron $i\in\mathcal F$ the log intensity under $q_{\mathcal F}$
+is Gaussian with mean $b_{i,n}$ and variance $v_{i,n}$ of Eq.~\eqref{eq:bv}.
+The predicted spike probability is
+\begin{equation}
+ \widehat p^{\,\rm H1}_{i,n}=E_{i,n}\int\bigl\{1-\exp(-\Delta\lambda_{\rm ref}e^{z})\bigr\}\,
+   \mathcal N(z;b_{i,n},v_{i,n})\,dz ,
+ \label{eq:readout}
+\end{equation}
+by 32-node Gauss-Hermite quadrature. The held neuron's own past spikes enter
+through its history $R_{i,n}$ and its flag $E_{i,n}$. They do not inform the
+latent state. Its spike in bin $n$ is used only to score the prediction.
+
+\subsection{H2: forecast}\label{sec:htwo}
+H2 predicts the spike of neuron $i$ in bin $t$ from the whole population up
+to bin $t-h$, with a lead of $h=10$ bins, and from the neuron's own spikes up
+to bin $t-1$. It tests the recurrence $A$: the state must be carried forward
+through $h$ steps.
+
+\paragraph{Population filter.}
+A particle filter \cite{pitt} holds $M=512$ weighted states
+$\{z^{(m)}_o,\omega^{(m)}_o\}$ that represent the distribution of $x_o$ given
+the spikes of all neurons up to bin $o$. It starts from the stationary
+distribution $10\unit{s}$ before the validation slice, more than ten times
+the slowest decay time of the fitted $A$. In each bin a quadratic
+approximation of the log likelihood around a guide point chooses which
+particles continue and where their successors are proposed. The weights then
+restore the Bernoulli likelihood of Eq.~\eqref{eq:ell} and the Gaussian
+transition of Eq.~\eqref{eq:state} exactly, so the approximation affects the
+efficiency of the filter and not its target.
+
+\paragraph{Forecast.}
+For the target bin $t$ we take the particles of the origin $o=t-h$ and carry
+each through $h$ transitions,
+$z^{(m)}_{k}=Az^{(m)}_{k-1}+\varepsilon^{(m)}_{k}$ for $k=o+1,\ldots,t$. For
+each target neuron the paths are reweighted by that neuron's own spikes and
+silences in the bins between origin and target,
+\begin{equation}
+ \widetilde\omega^{(m)}_{i,t}\ \propto\ \omega^{(m)}_{o}
+  \prod_{k=o+1}^{t-1}\exp\Bigl\{E_{i,k}\,
+   \ell\bigl(y_{i,k},\,\beta_i+C_iz^{(m)}_k-\gamma_iR_{i,k}\bigr)\Bigr\},
+ \qquad \sum_m\widetilde\omega^{(m)}_{i,t}=1 .
+ \label{eq:hweights}
+\end{equation}
+The prediction averages the spike probability over the paths,
+\begin{equation}
+ \widehat p^{\,\rm H2}_{i,t}=E_{i,t}\sum_{m=1}^{M}\widetilde\omega^{(m)}_{i,t}
+  \Bigl[1-\exp\bigl\{-\Delta\lambda_{\rm ref}
+   \exp(\beta_i+C_iz^{(m)}_t-\gamma_iR_{i,t})\bigr\}\Bigr].
+ \label{eq:htwo}
+\end{equation}
+Spikes of other neurons after the origin and every spike in bin $t$ are
+excluded. Every bin of the validation slice is a target. The first origins
+lie in the training slice.
+
+The forecast draws random numbers. We repeat it with two seeds and report the
+difference of the two gains. We also report the effective number of particles
+$1/\sum_m\omega_m^2$ of the filter and of the reweighted paths.
+
+\begin{table}[ht]
+\centering\small
+\caption{What each prediction may use.}
+\label{tab:access}
+\begin{tabularx}{\linewidth}{@{}p{3.6cm}YY@{}}
+\toprule
+ & H1 & H2\\
+\midrule
+Spikes of other neurons & Visible neurons, all bins of the slice & All
+neurons up to bin $t-10$\\
+The target's own past & In $R_{i,n}$ and $E_{i,n}$ only & In $R_{i,t}$ and
+$E_{i,t}$, and in the weights for bins $t-9$ to $t-1$\\
+The target's spike in the scored bin & Score only & Score only\\
+Spikes after the scored bin & Visible neurons: yes & None\\
+Latent state & One Gaussian trajectory per fold & 512 weighted paths\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Gain over the reference}\label{sec:gain}
+Both predictions are compared with the reference without latent modes of
+Section~\ref{sec:run}, whose probability
+$\widehat p^{\,(0)}_{i,n}=E_{i,n}\{1-\exp(-\Delta\lambda_{\rm ref}
+e^{\beta^{(0)}_i-\gamma^{(0)}_iR_{i,n}})\}$ uses each neuron's own history
+alone. With $\ell_B(y,p)=y\ln p+(1-y)\ln(1-p)$ and the sum over all eligible
+unit-bins of the validation slice, the gain of $s\in\{\rm H1,H2\}$ is
+\begin{equation}
+ G^{s}=\frac{\displaystyle\sum_{i,n}E_{i,n}\Bigl[
+  \ell_B\bigl(y_{i,n},\widehat p^{\,s}_{i,n}\bigr)
+  -\ell_B\bigl(y_{i,n},\widehat p^{\,(0)}_{i,n}\bigr)\Bigr]}
+  {\displaystyle\ln 2\,\sum_{i,n}y_{i,n}}\qquad\text{[bits per spike]} .
+ \label{eq:gain}
+\end{equation}
+A blocked bin contributes nothing, because both models give it probability
+zero. Bins without a spike count as much as bins with one. We report $G^s$
+for all neurons together and for each neuron, its parts from bins with and
+without a spike, and its parts inside and outside burst windows.
+
+A gain is a relative log score. It does not say that spike counts are right.
+We therefore also report the predicted over the recorded spike count,
+$\sum\widehat p^{\,s}_{i,n}/\sum y_{i,n}$, in total and inside and outside
+burst windows.
+
+\paragraph{What differs from V4.}
+The definitions of the folds, the lead, the particle count, the seeds and
+the gain repeat V4. Three points differ. First, the Gaussian of H1 and of
+the boundary prior is the variational one of Section~\ref{sec:estep}, where
+V4 used the Laplace approximation. Second, blocked bins exist here, because
+V5 has an absolute refractory time; V4 scored every bin. Third, the particle
+filter starts $10\unit{s}$ before the validation slice, where V4 ran it from
+the start of the training slice. Gains are therefore not comparable with V4
+numbers to better than these changes.
+
+%======================================================================
+\section{Files, provenance and compute}\label{sec:files}
+The code resides in \path{codeFit_modelV5/} and stands alone. It copies the
+routines it needs from V4. Every archive is a single \texttt{.npz} file that
+holds its arrays together with one metadata string in JSON. Files are never
+overwritten.
+\begin{table}[ht]
+\centering\small
+\caption{Archives under one results directory. Names follow V4:
+cohort, window, number of modes, seed.}
+\label{tab:files}
+\begin{tabularx}{\linewidth}{@{}p{6.4cm}Y@{}}
+\toprule
+File & Content\\
+\midrule
+\path{cleaned/rate1_abs4ms.selection.npz} & Binary spikes of the 110 units
+after Eq.~\eqref{eq:keep}, unit identifiers and positions, time slices,
+deleted spikes per unit\\
+\path{fits/rate1_w01_d0_s101/fit.npz} & Reference $\beta$ and $\gamma$\\
+\path{fits/rate1_w01_d4_s101/checkpoint_NNN.npz} & Parameters and evidence
+after iteration \texttt{NNN}; likewise for seeds 202 and 303\\
+\path{fits/rate1_w01_d4_s101/fit.npz} & Final $A$, $C$, $\beta$, $\gamma$ of
+one start, evidence trace and solver record\\
+\path{fits/rate1_w01_d4_s101/posterior.npz} & Mean trajectory $\widehat X$ and
+variances of $q$ for the final parameters\\
+\path{summary/rate1_w01_d4.initV5.npz} & Selected values in V5 coordinates,
+spread across starts, reported quantities, generation on the training
+slice\\
+\path{summary/rate1_w01_d4.diagnostics.npz} & Counts given the inferred
+state (Section~\ref{sec:given})\\
+\path{summary/rate1_w01_d4.evaluation.npz} & Generation, H1 and H2 on the
+validation slice\\
+\bottomrule
+\end{tabularx}
+\end{table}
+The metadata of every archive record the code version and commit, the
+creation time, the batch job, all settings of Table~\ref{tab:settings}, and
+the SHA-256 hash of each input file and each code file. A fit archive also
+records its seed, its start and whether it converged. A step verifies the
+hash of the archive it reads before using it.
+
+\paragraph{Compute.}
+The budget is 4 node-hours in total, CPU and GPU combined, charged to
+account \texttt{m4916}. One iteration takes 5 to 7 seconds on one GPU, so
+600 iterations of one start take about one hour on a quarter of a GPU node.
+The three starts run in parallel, one GPU each. Preprocessing and the
+reference fit take seconds. The evaluation takes well under one hour on one
+GPU; the particle filter of H2 runs bin by bin on the CPU and dominates. All
+computation runs on worker nodes.
+
+\begingroup
+\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\bibitem{v5} J. Balewski and Frontier Labs AIs (2026).
+A reduced model of a synthetic cortical organoid (V5).
+\path{docs/organoid_modelV5.tex}.
+\bibitem{report} Fit of the idle V5 model to recording P006640, well 0,
+recording 1. \path{tmp/2026_P006640_w0_1Hz_r1_V5model_dec19/report/report_idleFitV5.tex}.
+\bibitem{opper} M. Opper and C. Archambeau (2009).
+The variational Gaussian approximation revisited.
+\emph{Neural Computation} \textbf{21}, 786--792.
+\bibitem{liu} C. Liu, D. B. Rubin and Y. N. Wu (1998).
+Parameter expansion to accelerate EM: the PX-EM algorithm.
+\emph{Biometrika} \textbf{85}, 755--770.
+\bibitem{pitt} M. K. Pitt and N. Shephard (1999).
+Filtering via simulation: auxiliary particle filters.
+\emph{Journal of the American Statistical Association} \textbf{94}, 590--599.
+\bibitem{smith} A. C. Smith and E. N. Brown (2003).
+Estimating a state-space model from point process observations.
+\emph{Neural Computation} \textbf{15}, 965--991.
+\bibitem{macke} J. H. Macke, L. Buesing, J. P. Cunningham, B. M. Yu,
+K. V. Shenoy and M. Sahani (2011).
+Empirical models of spiking in neural populations.
+\emph{Advances in Neural Information Processing Systems} \textbf{24}.
+\end{thebibliography}
+\endgroup
+\end{document}

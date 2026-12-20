@@ -1,0 +1,117 @@
+{
+  "sample": "P006640_w0_r1",
+  "cohort": "rate1",
+  "window_label": "w01",
+  "preparation": "Primary neuron culture from a B6J mouse, no drug; P006640, well 0, recording 1",
+  "input_path": "/global/cfs/cdirs/m2043/causal_inference/balewski/data/2026-11-02/P006640_data1/analysis-preparation/well000",
+  "spike_file": "spike_times.npy",
+  "metrics_file": "metrics_curated.xlsx",
+  "unit_list": "units_P006640_w0_r1_rate1.json",
+  "v4_selection_archive": "/global/cfs/cdirs/mpccc/balewski/2026_controllable_net/wetware_compiler/tmp/2026_wetware_P006640_w0_1Hz_r1_Nov15/cleaned/rate1.selection.npz",
+  "duration_sec": 1799.03,
+  "selection_sec": [
+    0.0,
+    1494.03
+  ],
+  "sealed_sec": [
+    1499.03,
+    1799.03
+  ],
+  "train_sec": [
+    300.0,
+    540.0
+  ],
+  "valid_sec": [
+    540.0,
+    780.0
+  ],
+  "time_step_ms": 1.0,
+  "tau_abs_ms": 4.0,
+  "history_ms": 15.0,
+  "lambda_ref_hz": 1.0,
+  "eta_min": -8.0,
+  "eta_max": 6.0,
+  "history_prehistory_sec": 2.0,
+  "latent_dim": 4,
+  "max_rho": 0.9999,
+  "ridge_A": 0.001,
+  "ridge_C": 0.001,
+  "ridge_gamma": 0.01,
+  "gamma_min": 0.0,
+  "quadrature_nodes": 16,
+  "observation_newton_steps": 12,
+  "reference_newton_steps": 400,
+  "reference_kkt_tolerance": 0.0001,
+  "state_tolerance": 1e-05,
+  "state_variance_tolerance": 0.0001,
+  "state_max_steps": 80,
+  "em_min_iterations": 40,
+  "em_window": 20,
+  "em_tolerance": 0.00015,
+  "em_strict_absolute_tolerance": 0.01,
+  "em_max_iterations": 600,
+  "seeds": [
+    101,
+    202,
+    303
+  ],
+  "reference_seed": 101,
+  "starts": {
+    "101": {
+      "kind": "uniform",
+      "decay_factor": 0.97
+    },
+    "202": {
+      "kind": "spread",
+      "decay_time_range_sec": [
+        0.03,
+        3.0
+      ]
+    },
+    "303": {
+      "kind": "spread",
+      "decay_time_range_sec": [
+        0.03,
+        3.0
+      ]
+    }
+  },
+  "start_count_block_bins": 20,
+  "start_loading_scale": 0.15,
+  "start_noise_A": 0.004,
+  "start_noise_C": 0.2,
+  "cap_margin": 1e-06,
+  "checkpoint_trajectory_every": 25,
+  "state_chunk_bins": 32768,
+  "observation_chunk_bins": 16384,
+  "check_simulation_seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "check_warmup_sec": 2.0,
+  "check_count_window_ms": 50.0,
+  "burst_min_spikes": 60,
+  "eval_simulation_seeds": [
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "eval_warmup_sec": 10.0,
+  "eval_fold_count": 5,
+  "eval_lead_bins": 10,
+  "eval_particles": 512,
+  "eval_particle_seeds": [
+    401,
+    402
+  ],
+  "eval_quadrature_nodes": 32,
+  "eval_forecast_batch": 256,
+  "slurm_account_cpu": "m4916",
+  "slurm_account_gpu": "m4916",
+  "budget_node_hours": 4.0
+}

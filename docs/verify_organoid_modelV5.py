@@ -2,8 +2,13 @@
 
 Run python3 docs/verify_organoid_modelV5.py from the project root.
 Tested with Python 3.13. Intensities are in Hz. One bin is 0.001 seconds.
-This independent calculation uses the Section 6 defaults and checks published
+This independent calculation uses the Section 7 defaults and checks published
 coordinates and summaries. Keep these constants in sync with model changes.
+
+Latent units: the text uses identity noise covariance. This script stores the
+latent state multiplied by 0.06 (noise sd 0.06, loadings 0.6 and 1.2, unit input
+columns, gate weights 0.5). That is the same model as the text's loadings 0.036
+and 0.072, input scale 50/3 and gate weights 0.03, so all outputs are unchanged.
 """
 from math import exp, expm1, hypot, isclose, log, sqrt, tanh
 from pathlib import Path
