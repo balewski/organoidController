@@ -1,0 +1,154 @@
+\section{Pooled four-force control across nine configurations}
+\label{app:four-sweep}
+The main comparison uses four neurons and a $10\unit{Hz}$ carrier.
+Here we repeat the search over 4, 8 and 12 neurons and
+carriers of $5.0$, $10$ and $20\unit{Hz}$. The force scale is shared
+across all nine combinations.
+
+\subsection{Selecting the rate mapping and force scale}
+For each neuron count and baseline we tested the smooth carrier curves
+of Section~\ref{sec:carrier-mapping}. The full-scale angle $E$, central slope $\alpha$ and
+exponent $n$ determine how strongly the rate responds to tilt.
+For direct thresholds we also tested a stepped encoder. It uses a
+fixed fraction of the full rate excursion for $0<|\theta|<E$ and
+the full excursion for $|\theta|\ge E$. The sign of the rate change follows the tilt,
+and exactly upright gives the baseline rate.
+
+We screened 72 smooth curves at seven force scales for the decoder
+that carries the error. For direct thresholds we tested 16 smooth and
+16 stepped curves, six force scales and up to five count thresholds.
+We scored each candidate on 60 trials and retested the ten leaders
+in each family on 600 fresh trials. Each starting state had equal
+weight. Ties in survival were resolved by mean duration.
+
+\begin{center}
+\begin{tikzpicture}[x=26bp,y=3.1bp,font=\footnotesize]
+\foreach \u in {2,4,6,8,10,12,14}{
+ \draw[black!12] (\u,55)--(\u,90);
+ \node[below] at (\u,55) {\u};}
+\foreach \v in {55,60,65,70,75,80,85,90}{
+ \draw[black!15] (1,\v)--(14,\v);
+ \node[left] at (1,\v) {\v};}
+\node[rotate=90] at (-.18,72.5) {Survival (\%)};
+\node at (7.5,47) {Force scale $G$ (N)};
+\draw[teal!80!black,line width=1.2pt] plot[mark=*,mark size=1.7pt] coordinates {\qsweep};
+\fill[orange!90!black] (\qbestunit,\qbestscore) circle[radius=3pt];
+\node[above,font=\footnotesize\bfseries,text=orange!80!black] at (\qbestunit,\qbestscore) {$5.0\unit{N}$};
+\end{tikzpicture}
+\captionof{figure}{Choosing one force scale for all nine configurations.
+With the nine rate curves fixed, we tested 14 values of $G$ on
+1,000 new trials per configuration. Each point averages nine survival
+fractions. The orange point marks the selected scale.}
+\label{fig:qsweep}
+\end{center}
+
+\begin{center}
+\captionof{table}{Validation on 1,000 fresh trials per row and decoder.
+The angle, slope, exponent and mean duration refer to the decoder
+that carries the error. The last three columns count successes.
+The two direct decoders have separately tuned scales and thresholds.}
+\label{tab:qresults}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrrr@{}}
+\toprule
+\multicolumn{2}{c}{Channel}&\multicolumn{4}{c}{With error correction}&
+\multicolumn{2}{c}{Direct}&Corrected\\
+\cmidrule(lr){1-2}\cmidrule(lr){3-6}\cmidrule(lr){7-8}\cmidrule(l){9-9}
+$f_c$ (Hz)&$M_n$&$E$ (deg)&$\alpha$&$n$&Mean (s)&Stepped&Smooth&Smooth\\
+\midrule
+\qrows
+\bottomrule
+\end{tabular*}
+\end{center}
+
+With direct thresholds, stepped rates gave $28\%$ mean survival and
+smooth rates gave $48\%$. Carrying the error with smooth rates raised
+survival to $84\%$. These percentages describe the tested designs.
+The search does not establish a global optimum.
+
+\newpage
+\subsection{How a four-force controller balances the pole}
+\begin{center}
+\resizebox{0.96\linewidth}{!}{\input{tmp/quantized_grid.tex}}
+\captionof{figure}{Quantized control with error correction.
+Each panel shows ten of the 20 initial states, sampled every
+$0.20\unit{s}$ until failure or $60\unit{s}$. Orange highlights the first shown. The dashed lines
+mark $\pm16^\circ$. The counts include all 50 trials at each
+of the 20 starts. Rows give the baseline rate per neuron.}
+\label{fig:qgrid}
+\end{center}
+
+\paragraph{Interpreting the grid.}
+Each panel uses its own mapping from Table~\ref{tab:qresults}.
+The left panel in the middle row uses the $6.0^\circ$ mapping of Section~\ref{sec:four}.
+The trials span all 20 starts, whereas Figure~\ref{fig:four-timing}
+uses only the highlighted start. Section~\ref{sec:comparison}
+checks the $7.0^\circ$ alternative on independent trials.
+
+Run \texttt{python3 moon\_quantized.py} in \path{docs} to repeat the
+search. The \texttt{--render} option reuses the selected parameters
+and reruns validation.
+
+\newpage
+\subsection{Windowed comparison across nine configurations}
+We tested two-sided differential, carrier and four-force control
+with 50 fresh trials at each of 20 starts, pairing draws across
+methods. Each controller uses $200\unit{ms}$ readout and must keep
+all 300 sampled tilts inside $\pm16^\circ$.
+Section~\ref{sec:comparison} adds one-sided control for four neurons.
+
+\paragraph{Original encoders.}
+Section~4 uses a $1.0\unit{Hz}$ resting rate and labels each channel
+by its peak. Section~\ref{sec:carrier} and the four-force controller label channels
+by their baseline. For example, a $10\unit{Hz}$ label permits a peak
+of $10\unit{Hz}$ in Section~4 and $20\unit{Hz}$ in the other two methods.
+
+
+\paragraph{Matching the firing range.}
+For a second comparison all three methods use the same baseline $f_c$
+and excursion $A=f_c$. In the differential variant, half the neurons receive
+$f_c+Aq_c$ and half receive $f_c-Aq_c$, where $q_c$ is the signed
+modulation fraction from Section~\ref{sec:carrier-mapping}. We use the difference in group
+counts for $d$. The pooled carrier uses the total count minus $C_0$.
+Both issue $F=K_P E d/(M_n h A)$ and use the same 72 candidate curves
+as the four-force decoder, tuned separately for each channel.
+At full modulation one differential group is silent while the other
+fires at $2f_c$. The pooled carrier drives all neurons together.
+
+\begin{center}
+\captionof{table}{Probability of surviving $60\unit{s}$, reported as
+the estimate $\pm$ one standard deviation of that estimate. Each entry
+uses 1,000 trials per channel. The mean weights the nine channels equally.
+The four-force column applies to both comparisons.}
+\label{tab:qcompare}
+\small
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+\multicolumn{2}{c}{Channel}&\multicolumn{2}{c}{Original mappings}&
+\multicolumn{3}{c}{Matched baseline and range}\\
+\cmidrule(lr){1-2}\cmidrule(lr){3-4}\cmidrule(l){5-7}
+Hz&$M_n$&Differential&Carrier&Differential&Carrier&Four forces\\
+\midrule
+\qcompare
+\bottomrule
+\end{tabular*}
+\end{center}
+
+We estimate uncertainty separately for each initial state and
+combine the independent variances with equal weights. Methods are
+equivalent when their difference is smaller than one standard deviation
+of the paired difference.
+
+\paragraph{Survival across all nine configurations.}
+Four-force control had the highest mean survival in both comparisons.
+With matched firing ranges, differential and carrier encoding were
+equivalent. The four-force controller stores a rounding error and
+limits the requested force, so these results describe the whole
+controller.
+
+\paragraph{Choosing the neuron count.}
+At $10\unit{Hz}$ the largest increase for the pooled four-force
+controller came from going from four to eight neurons. At
+$20\unit{Hz}$, eight and twelve neurons were equivalent in this test.

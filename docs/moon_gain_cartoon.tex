@@ -1,0 +1,88 @@
+% Oblique projection. Every cart has a horizontal track and a vertical normal.
+% The time axis recedes 30 degrees above the horizontal in both panels.
+\begin{tikzpicture}[x=1bp,y=1bp,font=\footnotesize,line cap=round,line join=round]
+\definecolor{cartink}{HTML}{20394A}
+\definecolor{cartfall}{HTML}{C14A18}
+\definecolor{cartswing}{HTML}{007C82}
+\definecolor{cartgold}{HTML}{FFB947}
+\definecolor{cartvelocity}{HTML}{2359A1}
+% Horizontal distance from each axle midpoint to the time axis.
+\def\axisx{23}
+% Arguments are the frame number, tilt (degrees), time label, and ink strength.
+\newcommand{\cartframe}[4]{%
+  \begin{scope}[shift={({\startx+#1*\stride},{#1*\stride*tan(30)})}]
+  \colorlet{edge}{cartink!#4!white}
+  \colorlet{body}{accent!#4!white}
+  \colorlet{hub}{cartgold!#4!white}
+  \draw[edge!65,line width=.65pt] (-17,0)--({\axisx+9},0);
+  \draw[edge!72,dash pattern=on 2pt off 1.8pt,line width=.6pt] (0,13)--(0,67);
+  % Two tyres, rims and axle caps.
+  \foreach \wheel in {-8,8}{
+    \fill[edge] (\wheel,4.4) circle[radius=4.3bp];
+    \fill[white] (\wheel,4.4) circle[radius=2.45bp];
+    \fill[edge] (\wheel,4.4) circle[radius=1.3bp];}
+  \path[draw=edge,fill=body,line width=.8pt]
+    (-13,7.6)--(-14,11.8)--(-11.6,14.2)--(11.6,14.2)--(14,11.8)--(13,7.6)--cycle;
+  \draw[white,opacity=.85,line width=.7pt] (-11,12)--(10,12);
+  \draw[edge,line width=1pt] (-10,8)--(10,8);
+  \coordinate (bob) at ({49*sin(#2)},{16+49*cos(#2)});
+  \draw[edge,line width=2.6pt] (0,16)--(bob);
+  \draw[body,line width=1.1pt] (0,16)--(bob);
+  \filldraw[draw=edge,fill=hub,line width=1pt] (bob) circle[radius=5.4bp];
+  \fill[white,opacity=.9] ([shift={(-1.6bp,1.6bp)}]bob) circle[radius=1.45bp];
+  % Tangent in the outgoing direction. Length highlights tilt magnitude.
+  \ifnum\panel=1
+    \pgfmathsetmacro{\heading}{ifthenelse(#1==2 || #1==3,0,180)-(#2)}
+    \begin{scope}[shift={(bob)},rotate=\heading]
+      \draw[cartvelocity,-latex,line width=1.4pt]
+        (5.4,0) -- ++({13+1.5*abs(#2)},0)
+        node[midway,above,inner sep=2pt] {$\vec v$};
+    \end{scope}
+  \fi
+  \filldraw[draw=edge,fill=white,line width=1.2pt] (0,16) circle[radius=2.4bp];
+  \fill[body] (0,16) circle[radius=1.15bp];
+  \coordinate (railtime) at ({\axisx+12},0);
+  \ifnum#4=100
+    \node[rounded corners=2pt,fill=accent,text=white,font=\footnotesize\bfseries,
+          anchor=west,inner xsep=4pt,inner ysep=2.5pt] at (railtime) {#3 s};
+  \else
+    \node[text=cartink,anchor=west,inner sep=0pt] at (railtime) {#3 s};
+  \fi
+  \end{scope}}
+\foreach \panel/\offset/\startx/\stride in {0/0/17/35,1/236/18/38}{
+  \begin{scope}[xshift=\offset bp]
+  \ifnum\panel=0
+    \colorlet{accent}{cartfall}
+    \node[font=\small\bfseries,text=accent] at (104,198)
+      {(a) Gain too low $\longrightarrow$ pole falls};
+    \node[text=accent] at (161,174) {$K_P<K_{\rm crit}$};
+    \input{tmp/moon_low_inset.tex}
+  \else
+    \colorlet{accent}{cartswing}
+    \node[font=\small\bfseries,text=accent] at (104,198)
+      {(b) High gain $\longrightarrow$ pole swings, then falls};
+    \node[text=accent] at (161,174) {$K_P>K_{\rm crit}$};
+    \input{tmp/moon_p_inset.tex}
+  \fi
+  \draw[cartink!70,-latex,line width=.8pt]
+    ({\startx+\axisx-28},{-28*tan(30)}) -- ++(30:{(4*\stride+44)/cos(30)})
+    node[below,sloped,pos=.065,font=\scriptsize\bfseries] {Time};
+  \ifnum\panel=0
+    \cartframe{0}{12}{0}{50}
+    \cartframe{1}{15}{2.5}{54}
+    \cartframe{2}{22}{5.0}{58}
+    \cartframe{3}{33}{7.5}{62}
+    \cartframe{4}{84}{10}{100}
+    \begin{scope}[shift={({\startx+4*\stride},{16+4*\stride*tan(30)})}]
+      \draw[accent,-latex,line width=1.15pt] (79:31) arc (79:14:31);
+    \end{scope}
+  \else
+    \cartframe{0}{12}{0}{50}
+    \cartframe{1}{0}{5.0}{60}
+    \cartframe{4}{12}{20}{50}
+    \cartframe{3}{0}{15}{60}
+    \cartframe{2}{-12}{10}{100}
+  \fi
+  \end{scope}}
+\draw[cartink!15] (221,-22)--(221,203);
+\end{tikzpicture}

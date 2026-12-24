@@ -1,0 +1,206 @@
+\newpage
+\section{Four controllers with four neurons at 10 Hz}
+\label{sec:four-methods}
+The four controllers use the same plant, gain $K_P=2Mg$, four neurons
+and $200\unit{ms}$ readout. The meaning of $10\unit{Hz}$ changes
+between designs. Both differential encoders use it as the peak rate per
+neuron. Both pooled encoders use it as the upright rate, so each neuron
+must reach $20\unit{Hz}$ and can fall silent. In this comparison,
+\emph{Four forces} denotes the pooled controller of Section~\ref{sec:four}.
+
+\begin{center}
+\captionof{table}{What changes across the four designs. The full-scale
+tilt $E$ sets the angle where the rates saturate. $C_A$ and $C_B$
+count two neurons each. $C$ counts all four. The step is the change
+in decoded tilt per excess spike before force selection.}
+\label{tab:four-build}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Controller & Upright (Hz)& Peak (Hz)& $E$ (deg)& Count used& Step (deg)\\
+\midrule
+Two-sided & 1.0 & 10 & 10 & $C_A-C_B$ & 2.5\\
+One-sided & 1.0 & 10 & 8.0 & $C_A-C_B$ & 2.2\\
+Carrier & 10 & 20 & 7.0 & $C-8$ & 0.88\\
+Four forces & 10 & 20 & 6.0 & $C-8$ & 0.75\\
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\subsection{The same starting state and readout timing}
+\begin{center}
+\input{tmp/four_paths.tex}
+\captionof{figure}{Windowed control from the highlighted start in
+Figure~\ref{fig:p}. All four panels use the same initial state and
+paired random draws. Dots mark the first ten trials at $200\unit{ms}$
+intervals, with the first trial in orange. Counts include all 1,000
+trials. The bottom right panel repeats Figure~\ref{fig:four-timing}(a)
+for comparison.}
+\label{fig:four-paths}
+\end{center}
+
+\newpage
+\subsection{Reversing the initial lean}
+We reverse the initial tilt and angular velocity together.
+Both starts use the same $200\unit{ms}$ readout.
+Each entry in Table~\ref{tab:four-timing} counts 1,000 trials.
+The mirrored start is $+2.9^\circ$ with angular velocity
+$+0.23\unit{deg/s}$.
+
+\begin{center}
+\captionof{table}{Number of trials staying inside $\pm16^\circ$ for
+$60\unit{s}$. The highlighted column matches
+Figure~\ref{fig:four-paths}.}
+\label{tab:four-timing}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Controller & Highlighted & Mirrored\\
+\midrule
+\fourTiming
+\bottomrule
+\end{tabular*}
+\end{center}
+
+The continuous controllers start at zero force. The four-force
+controller chooses a random initial push of $\pm G$ before the
+first count arrives.
+
+\paragraph{Sign symmetry.}
+For either differential encoder, reversing the tilt swaps the two
+groups. The count difference changes sign while retaining the same
+noise distribution up to reflection. With a carrier, the two signs
+give different rates and different spike-count variances.
+Negative tilt can produce silence, while positive tilt can produce
+a count well above its mean. Results from one starting direction
+can therefore give a misleading ranking.
+
+\subsection{What each implementation requires}
+\begin{itemize}
+\item \textbf{Two-sided differential.} Both groups need a response
+to the same signal with opposite changes in log firing probability.
+One group must fire below its resting rate.
+\item \textbf{One-sided differential.} Drive two neurons at a time
+and count all four. Each neuron stays at or above $1.0\unit{Hz}$.
+Both pairs still need assigned sites if each neuron has its own
+stimulation electrode.
+\item \textbf{Carrier.} Drive all four neurons together and subtract
+eight spikes per window. A drift of $1.0\unit{Hz}$ per neuron at
+upright shifts the expected count by $0.80$ and the decoded tilt
+by $0.70^\circ$.
+\item \textbf{Four forces.} Use the same pooled count. The actuator
+must switch between signed forces every $200\unit{ms}$ when requested.
+The controller retains one scalar rounding error between decisions.
+\end{itemize}
+
+\newpage
+\section{Survival over 60 seconds and controller choice}
+\label{sec:comparison}
+We test the four designs in Table~\ref{tab:four-build} on all 20
+initial states of Figure~\ref{fig:p}. Each controller gets 500 new
+trials per start. We pair the random draws across methods and use
+windowed readout throughout. A trial fails at the first update with
+$|\theta|>16^\circ$, including the final update.
+
+\begin{center}
+\input{tmp/four_survival.tex}
+\captionof{figure}{Fraction of 10,000 trials still inside the cone at
+each $200\unit{ms}$ update. The vertical axis begins at 0.60.
+The curves for two-sided differential and four-force control finish
+close together.}
+\label{fig:four-survival}
+\end{center}
+
+\begin{center}
+\captionof{table}{Four neurons at $10\unit{Hz}$ with the original
+mappings. Mean duration is capped at $60\unit{s}$. The final column
+gives the survival probability and one Monte Carlo standard deviation
+of its estimate.}
+\label{tab:four-scores}
+\begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Controller & Passes & Mean (s) & Survival probability\\
+\midrule
+\fourScores
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\paragraph{How we compare probabilities.}
+We estimate variance within each initial state and combine the 20
+independent estimates with equal weights. For differences, we use
+the paired pass or fail outcomes. We treat methods as equivalent
+when their difference is smaller than one standard deviation of
+the paired difference.
+
+\paragraph{Result with the original mappings.}
+Two-sided and four-force control are equivalent by this criterion.
+Four-force control exceeds the continuous carrier by \vsCarrier.
+The one-sided encoder has the lowest survival probability here and
+is the only design that never asks a neuron to fire below its
+$1.0\unit{Hz}$ resting rate.
+
+\newpage
+\subsection{Does the force rule help with the same rate mapping?}
+The original carrier and four-force designs differ in both
+their full-scale angles and their force rules. We tested each
+force rule with each of the two mappings. A preliminary run favored
+$7.0^\circ$ for the four-force design. Table~\ref{tab:four-match}
+uses a separate set of 10,000 trials per case to check that finding.
+
+Both rows use four neurons, a $10\unit{Hz}$ carrier, full modulation
+and the same cubic curve with slope $0.50$ at upright. Within a row,
+the channel and the decoded angle per count are identical.
+The continuous controller applies the proportional request directly.
+The four-force controller limits that request, rounds it and carries
+the error. It also uses a random first push. The comparison measures
+the combined effect of these choices.
+
+\begin{center}
+\captionof{table}{Independent check with matched rate mappings.
+Entries are survival probabilities or paired differences with one
+standard deviation of the estimate. The gain column gives four-force
+survival minus continuous carrier survival.}
+\label{tab:four-match}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+$E$ (deg) & Continuous carrier & Four forces & Gain\\
+\midrule
+\fourMatch
+\bottomrule
+\end{tabular*}
+\end{center}
+
+Moving the four-force saturation angle from $6.0^\circ$ to
+$7.0^\circ$ improves survival by \vsSix. The $7.0^\circ$ version
+also exceeds two-sided control by \checkTwo\ in the independent
+check. The original tuning search used 600 trials per finalist
+and selected one force scale across nine configurations.
+The focused check compares just two angles at $G=5.0\unit{N}$.
+Other mappings may perform better.
+
+\subsection{Which controller to try first}
+For four neurons that can follow a $10\unit{Hz}$ carrier across
+$0$ to $20\unit{Hz}$, the strongest tested choice is the four-force
+controller with $E=7.0^\circ$. The encoder is the one in
+Figure~\ref{fig:carrier-raster}. Pool the four counts and use the
+force rule in Eq.~\eqref{eq:quantized-feedback} with $G=5.0\unit{N}$.
+The $6.0^\circ$ version in Figure~\ref{fig:qforce} remains the
+reference for the original comparison.
+
+\paragraph{Example with the $7.0^\circ$ mapping.}
+A pooled count of 12 gives $\hat\theta=7.0^\circ(12/8-1)=3.5^\circ$.
+The proportional request is $2.2\unit{N}$. If the previous error
+was zero, apply $+5.0\unit{N}$ and store $-2.8\unit{N}$.
+The same count in the next window now gives a negative sum, so the
+next force is $-5.0\unit{N}$. Keep full precision in the stored error.
+
+\paragraph{If rate control is limited.}
+If $10\unit{Hz}$ is the maximum attainable rate, the two differential
+designs meet that limit. Two-sided drive gives higher survival when
+suppression below rest is reliable. One-sided drive avoids that
+requirement. The simulations assume independent neurons, immediate
+rate modulation and stable calibration. Experimental performance
+depends on how closely the neurons meet those assumptions.
+
+Run \texttt{python3 moon\_compare.py} in \path{docs} after
+\texttt{python3 moon\_quantized.py --render} to reproduce the focused tests.

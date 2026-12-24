@@ -7,6 +7,7 @@ document_map=(
 2:organoid_modelV5
 3:fit_idleModelV5
 4:train_RL_plant_modelV5_take1
+5:control_moon_cartpole
 )
 
 # Document mapping. Add, remove, or edit an INTEGER:BASENAME entry here.
@@ -70,6 +71,15 @@ if ! command -v pdflatex >/dev/null 2>&1; then
 fi
 
 doc_name="${tex_file%.tex}"
+if [ "$doc_name" = control_moon_cartpole ]; then
+    python3 moon_pd.py
+    python3 moon_spikes.py
+    python3 moon_one_sided.py
+    python3 moon_carrier.py --render
+    python3 moon_quantized.py --render
+    python3 moon_compare.py
+    python3 moon_bits.py
+fi
 # Flatten only the source pages used for the report's journal panels.
 # This avoids importing the publisher's malformed PDF layer metadata.
 if [ "$doc_name" = understanding_robbins2026 ] && command -v gs >/dev/null 2>&1; then

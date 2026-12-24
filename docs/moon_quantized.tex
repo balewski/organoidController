@@ -1,0 +1,134 @@
+\newpage
+\section{Quantized one-sided control with four force levels}
+\label{sec:four}
+\input{tmp/quantized_tables.tex}
+\input{tmp/four_tables.tex}
+\begin{center}
+\input{tmp/quantized_raster.tex}
+\captionof{figure}{Four neurons with a $10\unit{Hz}$ carrier.
+(a) The carts follow the tilt in Figure~\ref{fig:one-channel}.
+(b) All four neurons share the same firing rate. The normalized
+tilt magnitude $z$ sets the signed modulation $q_c$.
+(c) At the end of each $200\unit{ms}$ window, the receiver selects
+the force for the next interval. The dashed line marks zero.}
+\label{fig:qforce}
+\end{center}
+
+Let $G$ be a positive force in newtons and $F_k$ the command
+in interval $k$. The only permitted forces are
+\begin{equation}
+ \label{eq:force-levels}
+   \boxed{F_k\in\{-2G,-G,+G,+2G\}.}
+\end{equation}
+We use $G=5.0\unit{N}$ from the search in \ref{app:four-sweep}.
+The two possible magnitudes are $5.0$ and $10\unit{N}$.
+
+\subsection{From spikes to four forces}
+Here \emph{one-sided} means one pool of neurons. All rates move
+together above or below the carrier. In Section~\ref{sec:one}
+the two groups instead take turns responding to the tilt.
+
+Let $M_n$ be the total number of neurons, $h=0.20\unit{s}$ the window
+length and $f_c=10\unit{Hz}$ the upright rate. We use the spiking
+model of Section~\ref{sec:carrier}, including the $4.0\unit{ms}$
+minimum spacing. Let $C$ count all spikes in the completed window,
+$C_0=M_n h f_c$ be the expected upright count and $d=C-C_0$ the excess.
+
+With four neurons, $C_0=8$ and the full-scale tilt is $6.0^\circ$.
+Each excess spike adds $0.46\unit{N}$ to the proportional request.
+A count of 12 gives $d=4$ and requests
+about $1.8\unit{N}$, below the smallest available positive force.
+The receiver carries the rounding error into its next decision.
+Until the first count arrives, it applies $+G$ or $-G$ with equal
+probability.
+
+\newpage
+\subsection{From the requested force to the applied force}
+\paragraph{Direct thresholds.}
+Choose a positive integer count threshold $K$. Push in the direction
+of the sign of $d$, using $G$ for $|d|<K$ and $2G$ otherwise.
+At $d=0$ choose either sign with equal probability. Each decision
+uses just one count.
+
+\paragraph{Carrying the rounding error forward.}
+The second decoder stores one number, the remaining rounding error
+$r_k$ in newtons. We keep $K_P=2Mg$. Let $E$ be the full-scale tilt in radians and
+$A=f_c$ the maximum rate excursion.
+Let $u_k$ be the proportional request limited to the actuator range,
+and let $Q$ select the nearest of the four forces. For $k\ge1$,
+\begin{equation}
+ \label{eq:quantized-feedback}
+ u_k=\max\!\left(-2G,\min\!\left(2G,\frac{K_P E\,d}{M_n h A}\right)\right),
+ \quad F_k=Q(u_k+r_{k-1}),\quad r_k=u_k+r_{k-1}-F_k .
+\end{equation}
+We set $u_0=0$ and $r_0=-F_0$. At a tie, choose the larger magnitude,
+or a random sign at zero. The error stays within $\pm G$.
+Over any first $m$ commands the mean applied force differs from the
+mean limited request by at most $G/m$, since the errors cancel
+except for $r_{m-1}$. This decoder needs no velocity measurement.
+
+\begin{center}
+\input{tmp/four_force_trace.tex}
+\captionof{figure}{Commands for the prescribed ramp in
+Figure~\ref{fig:qforce}. The orange request and blue applied force
+are held for $200\unit{ms}$. The lower trace is the error carried
+into the next decision. Each interval uses the preceding count.
+The last count at $20\unit{s}$ would set the next command.}
+\label{fig:qcommands}
+\end{center}
+
+A silent window requests about $-3.7\unit{N}$. Repeatedly applying
+$-5.0\unit{N}$ would push too hard. The stored error occasionally
+changes the sign of the next command. Even when the orange trace
+is constant, the blue trace keeps switching.
+
+\newpage
+\subsection{Windowed control over 60 seconds}
+The shared rate follows Eq.~\eqref{eq:carrier-map} with central
+slope $\alpha=0.50$ and exponent $n=3$. The full-scale tilt $E$
+sets where the rate reaches zero or $20\unit{Hz}$. With four neurons
+$E=6.0^\circ$. With eight or twelve it is $8.0^\circ$.
+Each additional spike changes the force request by $K_P E/C_0$
+before clipping, with $E$ in radians.
+
+\begin{center}
+\input{tmp/four_timing.tex}
+\captionof{figure}{One-sided quantized control from the highlighted
+start in Figure~\ref{fig:p}. Each panel shows the first ten trials
+at $200\unit{ms}$ intervals, with the first trial in orange. Counts
+include 1,000 trials. Dashed lines show the $\pm16^\circ$ limits.}
+\label{fig:four-timing}
+\end{center}
+
+\paragraph{Which trials count?}
+The figure starts at $-2.9^\circ$ and $-0.23\unit{deg/s}$.
+The table gives equal weight to all 20 initial states. A trial passes
+if all 300 updates through $60\unit{s}$ stay inside the cone.
+The pole moves throughout each count. Spikes in one interval can
+affect the force only in the following interval.
+
+\begin{center}
+\captionof{table}{Pooled carrier at $10\unit{Hz}$ with 500 fresh trials
+at each start. Mean duration is capped at $60\unit{s}$. Uncertainty
+is one Monte Carlo standard deviation of the estimated probability,
+computed separately within each start and combined with equal weights.}
+\label{tab:pooled-sizes}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+Neurons & $E$ (deg) & $C_0$ & Passes out of 10,000 & Mean (s) & Survival probability\\
+\midrule
+\pooledSizes
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\paragraph{Why pooling helps.}
+For independent neurons the standard deviation of the total count
+grows as $\sqrt{M_n}$ at a fixed firing rate. The upright count
+grows as $M_n$. At fixed $E$ the noise in the force request before
+clipping therefore falls as $1/\sqrt{M_n}$. The four allowed
+commands stay the same.
+
+\ref{app:four-sweep} gives the search and results for three carrier
+frequencies. Section~\ref{sec:comparison} checks the alternative
+$E=7.0^\circ$ mapping with four neurons.

@@ -1,0 +1,206 @@
+\section{One-sided differential spike encoding}
+\label{sec:one}
+\begin{center}
+\input{tmp/one_sided_timeline.tex}
+\captionof{figure}{The four neurons follow the same tilt as in
+Figure~\ref{fig:channel}. Each group responds to one direction of tilt,
+$\theta_+=\max(\theta,0)$ for A and $\theta_-=\max(-\theta,0)$ for B.
+The firing probability $p_{\rm on}$ starts at the idle value and reaches
+its maximum at $8.0^\circ$ (Section~5.2). As in Figure~\ref{fig:channel},
+$R$ converts probability to rate. Blue dots show the tilt decoded every
+$200\unit{ms}$.}
+\label{fig:one-channel}
+\end{center}
+
+\subsection{Drive one group and count both}
+For positive tilt we raise the rate of group A and leave B at its
+resting rate. For negative tilt we raise B and leave A at rest.
+Both groups fire spontaneously at upright. The decoder subtracts
+the two counts, including spikes from the resting group. It receives
+no separate information about the sign of the tilt.
+
+At $7.5\unit{s}$ the true tilt is $+5.0^\circ$. Each neuron in A fires
+at about $10\unit{Hz}$ and each in B at $1.0\unit{Hz}$. At
+$12.5\unit{s}$ the tilt is $-5.0^\circ$ and the rates are reversed.
+The role change at $10\unit{s}$ follows the tilt immediately in the
+model. The controller still waits for each complete count window.
+
+\paragraph{Electrode budget.}
+Assuming one stimulation electrode per neuron, the cartoon requires
+four assigned electrodes, of which at most two are driven at once.
+We count both groups against the 32 stimulation sites available in
+one \href{https://api-docs.mxwbio.com/tutorial_index.html}{MaxLab array configuration}.
+The simulations keep the same 2, 4 and 8 total neurons and peak rates
+of $5.0$, $10$ and $20\unit{Hz}$ as in Section~4.
+
+\newpage
+\subsection{Choosing the angle-to-rate mapping}
+Our figure of merit (FOM) is the probability that the true tilt stays
+within $\pm16^\circ$ for $60\unit{s}$ with windowed readout.
+We give equal weight to the nine combinations of peak rate and
+neuron count. We seek a single mapping for all nine.
+
+Let $E$ be the tilt magnitude at full scale, $z$ the fraction of that
+tilt capped at one, and $q$ the fraction of the available increase in
+expected count. The slope at upright is $\alpha$ and the exponent
+$n$ controls curvature. We test
+\begin{equation}
+ \label{eq:one-sided-family}
+ z=\min(|\theta|/E,1),\qquad q=\alpha z+(1-\alpha)z^n .
+\end{equation}
+We vary $E$ from $6.0^\circ$ to $16^\circ$ in $1.0^\circ$ steps,
+$\alpha$ from $0.30$ to $1.0$ in steps of $0.10$, and $n$ over
+2, 3 and 5. We count the linear case only once per $E$.
+
+\paragraph{Search and selection.}
+For each configuration we screen 242 curves with 200 trials each.
+We refine the slope by $\pm0.050$ around the leading 12 curves,
+retest 32 candidates with 1,000 trials each and compare five finalists
+with 5,000 trials each. Each round uses new random draws and the same
+20 starts from Figure~\ref{fig:p}. The leading curves have similar
+survival probabilities. We select the highest scoring curve in the
+final round,
+\begin{equation}
+ \label{eq:one-sided-map}
+ \boxed{E=8.0^\circ,\qquad q=0.35z+0.65z^2.}
+\end{equation}
+\begin{center}
+\captionof{table}{One-sided mapping for the same tilts as
+Table~\ref{tab:tilt-map}. The sign selects the driven group.}
+\label{tab:one-map}
+\small
+\begin{tabular*}{0.88\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Tilt $\theta$ (deg) & 0 & 3.0 & 6.0 & 9.0 & 12 & 15\\
+\midrule
+Normalized tilt $z$ & 0 & 0.38 & 0.75 & 1.0 & 1.0 & 1.0\\
+Count fraction $q$ & 0 & 0.22 & 0.63 & 1.0 & 1.0 & 1.0\\
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\paragraph{Calibration and decoding.}
+As in Section~4.2, $m(p)$ is a ready neuron's expected count in one
+window at eligible-bin probability $p$. Let $p_0$ and $p_{\max}$
+correspond to the resting and peak rates. Define $D_+$ as the largest
+expected count increase per neuron. The active group's probability
+$p_{\rm on}$ and the resting group's probability $p_{\rm off}$ satisfy
+\begin{equation}
+ \label{eq:one-sided-calibration}
+ D_+=m(p_{\max})-m(p_0),\qquad
+ m(p_{\rm on})=m(p_0)+qD_+,\qquad p_{\rm off}=p_0 .
+\end{equation}
+We invert $m$ once by tabulation. With $N$ neurons per group, counts
+$C_A,C_B$ and $E$ in radians, the angular signal $y$ and next force $F$ are
+\begin{equation}
+ \label{eq:one-sided-decoder}
+ \boxed{y=\frac{E(C_A-C_B)}{N D_+},\qquad F=K_P y.}
+\end{equation}
+For a fresh window at fixed tilt the mean signal is
+$\operatorname{sgn}(\theta)E q$. This calibration preserves the
+intended nonlinear response even when the resting group spikes.
+
+\newpage
+\subsection{How noisy is the one-sided signal?}
+We repeat the fixed-tilt test of Section~4.3. Each neuron starts
+ready. The exact distribution includes the independent fluctuations
+of both groups. The standard deviation (SD) describes one window.
+The standard error of the simulated mean (SEM) is the sample SD
+divided by $\sqrt{1{,}000}$.
+
+\begin{center}
+\captionof{table}{One-sided signal $y$ in degrees. Bias is the exact
+mean minus true tilt. Each row uses 1,000 independent $200\unit{ms}$
+windows with $4.0\unit{ms}$ minimum spike spacing. Compare with
+Table~\ref{tab:reco}.}
+\label{tab:one-reco}
+\signaldistribution{one_sided}
+\end{center}
+
+At $10^\circ$ and $15^\circ$ the count distributions are identical
+because the encoder has saturated. Adding neurons narrows the
+distribution around $8.0^\circ$ while preserving the deliberate
+difference between the mean command and the true tilt.
+
+\newpage
+\subsection{Trajectories over 60 seconds}
+We use the same starting tilt of $-2.9^\circ$, angular velocity of
+$-0.23\unit{deg/s}$ and proportional gain $K_P=2Mg$ as in
+Figure~\ref{fig:noise}. The pole moves throughout each $200\unit{ms}$
+counting interval. The controller then updates the force.
+
+\begin{center}
+\input{tmp/one_sided_noise.tex}
+\captionof{figure}{One-sided encoding with windowed readout. Each panel
+gives the number of trials that stayed between the dashed limits for
+$60\unit{s}$. Dots show the first ten trials at $0.20\unit{s}$
+intervals. Orange highlights the first trial. Counts cover 1,000 trials.}
+\label{fig:one-noise}
+\end{center}
+
+\paragraph{Why allow drift near upright?}
+The objective rewards time inside the cone. Near zero the mean
+feedback gain is only $0.35K_P=0.70K_{\rm crit}$, so the vertical
+equilibrium is locally unstable. At larger tilts the quadratic term
+strengthens the correction. At $5.0^\circ$, for example, the mean
+command gives $2.3\unit{N}$, above the $1.5\unit{N}$ needed to
+counter gravity for a stationary pole.
+
+Reducing $E$ from $10^\circ$ to $8.0^\circ$ reduces the force change
+per spike by $20\%$ at fixed one-sided count range. It also limits the
+mean force to $4.9\unit{N}$, slightly below the $5.0\unit{N}$ needed at
+$16^\circ$. The controller therefore needs to act before the pole
+reaches the boundary.
+
+\newpage
+\subsection{Readout timing and survival probability}
+Table~\ref{tab:one-timing} uses the highlighted start alone. As in
+Section~\ref{sec:readout}, rates follow the moving pole every
+$1.0\unit{ms}$ during windowed readout. The force starts at zero
+and changes only after a complete window. The refractory state
+persists across windows.
+
+\begin{center}
+\captionof{table}{One-sided control from the highlighted start.
+Each row uses 1,000 trials. The step is the change in
+$y$ per excess spike. Mean duration is capped at $60\unit{s}$.
+Compare with Table~\ref{tab:spikes}.}
+\label{tab:one-timing}
+\readoutcounts{one_sided}
+\end{center}
+
+\paragraph{Validation across all 20 starts.}
+We use 50 fresh trials per start in each configuration, pairing
+random draws across methods. The first column of probabilities uses
+the two-sided encoder of Section~4. The next two use one-sided drive,
+first with the Section~4 target curve and recalibrated count range,
+then with the selected curve. All three use the same plant and gain.
+
+\begin{center}
+\captionof{table}{Probability of surviving $60\unit{s}$ with windowed
+readout, with one Monte Carlo standard deviation of each estimate.
+Each row uses 1,000 trials per method, stratified by starting state.
+The last row averages the nine configurations equally.}
+\label{tab:one-fom}
+\input{tmp/one_sided_fom.tex}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+\multicolumn{2}{c}{Channel} & Two-sided & \multicolumn{2}{c}{One-sided}\\
+\cmidrule(lr){1-2}\cmidrule(lr){3-3}\cmidrule(l){4-5}
+$f_{\max}$ (Hz) & Neurons $2N$ & Section~4 curve & Section~4 curve & Tuned curve\\
+\midrule
+\onesidedrows
+\bottomrule
+\end{tabular*}
+\end{center}
+
+Tuning increases the average one-sided survival probability by
+$0.033\pm0.005$. The two-sided encoder retains an average advantage
+of $0.071\pm0.005$ over the tuned one-sided encoder. These differences
+use paired outcomes before rounding. For four neurons at $20\unit{Hz}$
+the two methods agree within one standard deviation of their paired
+difference. The one-sided method requires no suppression below rest.
+
+Run \texttt{python3 moon\_one\_sided.py --search} in \path{docs}
+to repeat the search and validation.
