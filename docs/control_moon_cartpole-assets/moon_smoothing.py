@@ -18,7 +18,7 @@ def study():
     q.compile_worker()
     q.original(PRIMARY[0])
     def run(beta):
-        # Match the four-neuron benchmark from Section 9 for every beta.
+        # Match the original-gain reference in Section 9 for every beta.
         return q.run(PRIMARY,'original',(*TUNED,0,0),TRIALS,15000000,traces=1,beta=beta)
     with ThreadPoolExecutor(5) as pool:
         main=list(pool.map(run,BETAS))
@@ -30,8 +30,8 @@ def study():
     comparison = OUT/'four_neuron_cases.json'
     if comparison.exists():
         ref=json.loads(comparison.read_text())
-        assert baseline['times']==ref['all']['two']['times']
-        assert focus[0]['times'][0]==ref['window']['two']['times'][0]
+        assert baseline['times']==ref['all']['originalGain']['times']
+        assert focus[0]['times'][0]==ref['window']['originalGain']['times'][0]
     DATA.write_text(json.dumps(dict(cell=PRIMARY,betas=BETAS,main=main,focus=focus)))
     return main,focus
 

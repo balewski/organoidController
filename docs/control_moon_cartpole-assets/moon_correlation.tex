@@ -1,12 +1,10 @@
 \clearpage
-\section{Correlated firing probabilities in two-sided encoding}
+\section{Correlated firing probabilities in two-sided differential control}
 \label{app:correlation}
-\input{tmp/corr_tables.tex}
-The two-sided differential encoder in Section~\ref{sec:two-sided}
-assigns a firing probability to each neuron from the current tilt.
-Here we let those probabilities fluctuate together for one
-$200\unit{ms}$ counting window. How do the size and correlation of
-the fluctuations affect survival inside $\pm16^\circ$ for $60\unit{s}$?
+\input{\moonassets/tmp/corr_tables.tex}
+We use the count decoder in Eq.~\eqref{eq:differential-decoder}
+at the original gain $K_P=2Mg$. How do fluctuations shared by neurons
+over a $200\unit{ms}$ window affect $60\unit{s}$ survival?
 
 \subsection{One probability multiplier per neuron and window}
 Groups A and B each contain two neurons. The nominal rates are
@@ -32,8 +30,7 @@ At fixed tilt this preserves the mean probability. Individual windows
 can exceed the nominal peak rate. All probabilities remain valid
 without clipping. Given the probabilities, ready neurons make
 independent Bernoulli draws. The $4.0\unit{ms}$ refractory period
-continues across window boundaries. The decoder and gain in
-Eq.~\eqref{eq:differential-decoder} are unchanged.
+continues across window boundaries.
 
 \paragraph{Correlation between probabilities.}
 For $c>0$, let $\rho$ be the Pearson correlation of the two multipliers
@@ -43,8 +40,7 @@ $\pm0.10$ and $\pm0.20$. The four A--B pairs have correlation
 $\rho$ in the equal case and $-\rho$ in the opposite case.
 
 To generate these uniform variables, let $\Phi$ denote the standard
-normal cumulative distribution function. For each pair of neurons
-$i,j$ let $\rho_{ij}$ be its target correlation. In each window
+normal cumulative distribution function. For each pair of neurons $i,j$ let $\rho_{ij}$ be its target correlation. In each window
 draw four jointly normal variables $Z_{ik}$ with standard normal
 marginals and the following pairwise correlations
 \begin{equation}
@@ -60,7 +56,7 @@ pairwise correlations were within $0.004$ of their targets.
 \captionof{table}{Survival for independent probability fluctuations
 in 100,000 trials per row. The first row uses the original encoder
 without fluctuations. Each uncertainty is one Monte Carlo standard
-deviation of the estimated probability.}
+error of the estimated probability.}
 \label{tab:corr-reference}
 \small
 \begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
@@ -92,7 +88,7 @@ We run 5,000 trials per start in Figure~\ref{fig:p}, or 100,000 per
 setting. Each count difference sets the next force. A trial fails
 at the first $200\unit{ms}$ update outside $\pm16^\circ$.
 \begin{center}
-\input{tmp/corr_survival_0.tex}
+\input{\moonassets/tmp/corr_survival_0.tex}
 \captionof{figure}{Two-sided differential control with a windowed
 decoder. All six pairs of firing probabilities have correlation
 $\rho$. Each row shows one fluctuation size $c$.
@@ -103,14 +99,14 @@ relative to independent fluctuations at the same $c$ (dashed).}
 
 \begin{center}
 \captionof{table}{Probability of surviving $60\unit{s}$ for equal
-correlations, with one Monte Carlo standard deviation per estimate.
+correlations, with one Monte Carlo standard error per estimate.
 The middle row uses the independent trials in
 Table~\ref{tab:corr-reference}.}
 \label{tab:corr-equal}
 \corrtable{\correqual}
 \end{center}
 At $c=10\%$, survival at the two extreme correlations is equivalent
-within one paired standard deviation. At $c=40\%$, changing all
+within one paired standard error. At $c=40\%$, changing all
 six correlations from $-0.20$ to $+0.20$ reduces survival by
 $0.011\pm0.001$.
 
@@ -121,7 +117,7 @@ the four pairs between A and B have correlation $-\rho$. We keep
 the same starts, trial counts and decoder settings as in
 Figure~\ref{fig:corr-equal}.
 \begin{center}
-\input{tmp/corr_survival_1.tex}
+\input{\moonassets/tmp/corr_survival_1.tex}
 \captionof{figure}{Two-sided differential control with a windowed
 decoder. Negative $\rho$ means positive correlation between A and B.
 (a) Survival over time. (b) Change from independent fluctuations
@@ -132,7 +128,7 @@ Figure~\ref{fig:corr-equal}.}
 
 \begin{center}
 \captionof{table}{Probability of surviving $60\unit{s}$ for opposite
-correlations, with one Monte Carlo standard deviation per estimate.
+correlations, with one Monte Carlo standard error per estimate.
 The middle row repeats the independent trials in
 Table~\ref{tab:corr-equal}.}
 \label{tab:corr-opposed}
@@ -154,11 +150,11 @@ estimate uncertainty from the paired differences within each start.
 We calculate all differences before rounding.
 
 \begin{center}
-\input{tmp/corr_change.tex}
+\input{\moonassets/tmp/corr_change.tex}
 \captionof{figure}{Change in survival at $60\unit{s}$ with the
 windowed decoder. Each point compares 100,000 paired trials with
 the independent reference at the same $c$. Positive values mean
-more survivors. Vertical bars show one Monte Carlo standard deviation
+more survivors. Vertical bars show one Monte Carlo standard error
 of each estimated change.}
 \label{fig:corr-change}
 \end{center}
@@ -181,8 +177,9 @@ probability in one group and suppresses it in the other. With
 opposite signs the effects reinforce each other.
 
 \paragraph{How does correlation compare with controller choice?}
-In Table~\ref{tab:four-scores}, switching from one-sided to two-sided
-differential control raises survival by $0.098\pm0.006$. That gap is
+At the same gain $2Mg$ for both controllers, switching from one-sided
+to two-sided differential control raises survival by \sameGainGap.
+That gap is
 about six times the largest effect of reversing correlation signs
 at fixed fluctuation size ($0.015\pm0.001$). Increasing independent
 fluctuations from zero to $40\%$ reduces survival by $0.032\pm0.002$.
@@ -194,4 +191,4 @@ under correlated noise remains open.
 \paragraph{Scope.}
 The correlations apply to probabilities at fixed tilt. We use the
 existing $200\unit{ms}$ window as the fluctuation duration. Run
-\texttt{python3 moon\_correlation.py} in \path{docs} to repeat the study.
+\texttt{python3 moon\_correlation.py} in the assets directory to repeat the study.

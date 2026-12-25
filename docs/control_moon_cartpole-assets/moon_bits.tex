@@ -1,30 +1,45 @@
 \newpage
 \section{Quantized differential control with four force levels}
 \label{sec:bits}
-\input{tmp/bit_tables.tex}
+\input{\moonassets/tmp/bit_tables.tex}
+The sender rounds the force and transmits two bits. Let $G$ be the
+smaller force magnitude. The sign bit $S$ is one for a positive push.
+The magnitude bit $W$ is one for a weak push. Let $\hat S_k,\hat W_k$
+be their decoded values after counting spikes in window $k$. The next force is
+\begin{equation}
+ \label{eq:bit-decoder}
+ \boxed{F_{k+1}=(2\hat S_k-1)(2-\hat W_k)G\in\{-2G,-G,+G,+2G\}.}
+\end{equation}
+The initial push $F_0=\pm G$ has either sign with equal probability.
+Each copy uses four neurons, one pair per bit. We test one, two and
+three independent copies.
+
+\subsection{One neuron pair per bit}
+Let $E$ be the full-scale tilt, $\alpha$ the central slope and $n$ the
+exponent. For normalized tilt magnitude $z$, the sender forms a
+limited force request $u(\theta)$ using $K_P=2Mg$.
+\begin{equation}
+ \label{eq:bit-target}
+ z=\min(|\theta|/E,1),\quad
+ u(\theta)=\operatorname{sgn}(\theta)\min\{2G,K_P E[\alpha z+(1-\alpha)z^n]\}.
+\end{equation}
+Each millisecond the sender adds its stored rounding error and uses
+the quantizer $Q$ from Section~\ref{sec:four}. A bit value $i$ drives
+neuron $S_i$ or $W_i$ in its pair and suppresses its partner.
 \begin{center}
-\input{tmp/bit_raster.tex}
-\captionof{figure}{Four neurons transmit a force command.
-(a) The prescribed tilt follows Figure~\ref{fig:channel}.
-(b) Shading marks the faster neuron in each pair. Ticks are spikes.
-(c) Each dot gives the force decoded at the end of a $200\unit{ms}$
-window. For a constant transmitted word, blue means correct and
-orange means a bit error. Open circles mark windows in which the
-transmitted word changed.}
+\input{\moonassets/tmp/bit_raster.tex}
+\captionof{figure}{Quantized differential control with four neurons
+and a $10\unit{Hz}$ peak. (a) Prescribed tilt. (b) Shading marks the
+faster neuron in each pair. Ticks are spikes. (c) Decoded force
+for the next window. Blue marks a correct word and orange a bit error.
+Open circles mark changes of word within the window.}
 \label{fig:bit-raster}
 \end{center}
 
-\subsection{One neuron pair per bit}
-Each differential pair transmits a bit by raising one neuron's rate
-and suppressing its partner's. The sender selects a force and transmits
-its two-bit label. The receiver sees only spikes. The sign bit $S$ selects the
-direction. The magnitude bit $W$ selects the weaker force when it is
-one. Let $G$ be the smaller force magnitude. Each copy uses four neurons,
-one pair per bit. We test one, two and three independent copies.
-
 \begin{center}
-\captionof{table}{Selected Gray code. Adjacent force levels differ
-in one bit. The subscripts identify the faster neuron in each pair.}
+\captionof{table}{Gray code. The word $SW$ lists the sign bit first.
+Adjacent forces differ in one bit. The last three columns give the
+forces for each population.}
 \label{tab:bit-map}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}cccrrr@{}}
 \toprule
@@ -38,19 +53,12 @@ $SW$ & Faster neurons & Force & 4 neurons (N) & 8 neurons (N) & 12 neurons (N)\\
 \end{tabular*}
 \end{center}
 
-Let $f_{\max}$ be the peak firing rate of the faster neuron in each
-pair. In Section~\ref{sec:four} the same frequency labels specify the
-upright rate, with peaks twice as high. We test $5.0$, $10$ and $20\unit{Hz}$. A one drives neuron 1
-to $f_{\max}$ and suppresses neuron 0. A zero swaps their rates.
-Figure~\ref{fig:bit-raster} uses a $10\unit{Hz}$ peak. Even at
-upright the sender must choose a word.
-
 \newpage
 \subsection{Decoding each bit from spike counts}
-Let $p_0$ and $p_H$ be the eligible-bin probabilities at the
+Let $p_0$ and $p_{\max}$ be the eligible-bin probabilities at the
 $1.0\unit{Hz}$ resting rate and the peak $f_{\max}$, calculated
 using Eq.~\eqref{eq:firing-probability}. Opposite shifts in log
-probability give the suppressed probability $p_L=p_0^2/p_H$.
+probability give the suppressed probability $p_{\min}=p_0^2/p_{\max}$.
 Neurons spike independently in $1.0\unit{ms}$ bins with a minimum
 spacing of $4.0\unit{ms}$. Refractory state persists across windows.
 
@@ -58,9 +66,9 @@ With four neurons, the larger count in each pair determines the bit.
 With eight, add the two $S_1$ counts and compare that sum with
 the sum for $S_0$. Do the same for $W_1$ and $W_0$.
 For example, sign differences of $+3$ and $-1$ give $+2$, hence
-$S=1$. With twelve, decode each copy first and take a separate
+$\hat S_k=1$. With twelve, decode each copy first and take a separate
 majority for each bit. Resolve sign ties by a fair coin and magnitude
-ties by choosing $W=1$ at the point of each count comparison.
+ties by choosing the weak bit value one at the point of each count comparison.
 
 \begin{center}
 \begin{tikzpicture}[x=1bp,y=1bp,font=\small]
@@ -87,7 +95,7 @@ ties by choosing $W=1$ at the point of each count comparison.
 \node[font=\small\bfseries] at (43,-6) {Majority};
 \foreach \x/\col/\bit in {151/signcol/S,263/sizecol/W}{
  \draw[-latex,\col,thick] (\x,17)--(\x,6);
- \node[text=\col,font=\small\bfseries] at (\x,-6) {$\bit=1$};}
+ \node[text=\col,font=\small\bfseries] at (\x,-6) {$\widehat{\bit}=1$};}
 \draw[-latex,thick] (301,-6)--(333,-6);
 \node[draw=black!40,rounded corners=3pt,inner sep=5pt] at (370,-6) {$11\to+G$};
 \end{tikzpicture}
@@ -100,10 +108,11 @@ its total count.}
 \end{center}
 
 \paragraph{Reliability of a constant word.}
-Let $e$ be the probability of an incorrect vote from one pair.
+Let $e$ be the error probability for one pair and $e_3$ the corresponding
+error probability after majority voting across three copies.
 Three independent copies fail when two or three votes are wrong.
 For independent sign and magnitude error probabilities $e_S$ and
-$e_W$ after voting, the probability of any word error is
+$e_W$ after voting, the probability $e_{\rm word}$ of any word error is
 \begin{equation}
 \label{eq:bit-vote}
  e_3=3e^2(1-e)+e^3,\qquad
@@ -133,43 +142,39 @@ Choosing the weaker magnitude on ties favors weak commands.
 
 \newpage
 \subsection{Choosing which word to send}
-The sender measures the current tilt and can change the word in
-every millisecond bin. The receiver counts spikes over the full
-window and changes the force only every $200\unit{ms}$. The initial
-force is $+G$ or $-G$ with equal probability.
+The sender chooses a word even at upright. The receiver sees only
+the spikes.
 
-\paragraph{Direct threshold.}
-A simple rule uses the sign of the tilt and switches from $G$ to
-$2G$ at a threshold magnitude. The search selected a threshold of
-$5.5^\circ$ and $G=2.2\unit{N}$ for four neurons, and $6.5^\circ$
-and $G=2.0\unit{N}$ for eight and twelve. The four-neuron threshold rule uses
-binary ordering. The larger populations use Gray ordering.
-Section~\ref{sec:bit-window} lists the words in each order.
+\paragraph{Direct threshold for comparison.}
+Let $\theta_{\rm sw}$ be the switching tilt magnitude. In bin $j$
+of window $k$, let $s_{k,j}$ be the sign of tilt $\theta_{k,j}$,
+with $s_{k,j}=+1$ at zero. The sender transmits the word for $v_{k,j}$.
+\begin{equation}
+\label{eq:direct-tilt}
+ v_{k,j}=s_{k,j}
+ \begin{cases}
+ G  & |\theta_{k,j}|<\theta_{\rm sw},\\
+ 2G & |\theta_{k,j}|\ge\theta_{\rm sw}.
+ \end{cases}
+\end{equation}
+The search selected $\theta_{\rm sw}=5.5^\circ$ and
+$G=2.2\unit{N}$ for four neurons, and $6.5^\circ$ and $G=2.0\unit{N}$
+for eight and twelve. This rule uses binary ordering for four neurons
+and Gray ordering for larger populations (Section~\ref{sec:bit-window}).
 
 \paragraph{Carrying the rounding error at the sender.}
-Let $E$ be the angle scale in radians, $\alpha$ the slope near
-upright, $n$ the exponent and $z$ the tilt magnitude divided by
-$E$ and capped at one. Let $u$ be the desired signed force,
-limited to the available range. With $K_P=2Mg$,
-\begin{equation}
-\label{eq:bit-target}
- z=\min(|\theta|/E,1),\qquad
- u=\operatorname{sgn}(\theta)\min\{2G,K_P E[\alpha z+(1-\alpha)z^n]\}.
-\end{equation}
-Let $r_k$ be the error stored at the start of window $k$, with
-$r_0=0$. Let $Q$ select the nearest permitted force, choosing the
-larger magnitude at a tie or a random sign at zero. Let $B=200$ be
-the number of bins. In bin $j$ the sender encodes force $v_{k,j}$.
-The next stored error is the mean rounding error over the window,
+Let $r_k$ be the stored error at the start of window $k$, with $r_0=0$.
+In bin $j$ the sender forms request $u_{k,j}=u(\theta_{k,j})$ from
+Eq.~\eqref{eq:bit-target} and transmits the word for force $v_{k,j}$.
+We average rounding errors across the $B=200$ bins in each window.
 \begin{equation}
 \label{eq:bit-feedback}
  v_{k,j}=Q(u_{k,j}+r_k),\qquad
  r_{k+1}=\frac{1}{B}\sum_{j=0}^{B-1}(u_{k,j}+r_k-v_{k,j}).
 \end{equation}
-The sender knows which words it sent. It receives no information
-about the votes, so this rule corrects rounding only. A transmission
-error can still change the applied force. When a word changes within
-a window, the receiver still makes just one decision from all counts.
+This rule corrects rounding only. The sender never sees the receiver's
+votes. Even if the transmitted word changes within a window, the
+receiver makes a single decision from the accumulated counts.
 
 \begin{center}
 \captionof{table}{Selected sender parameters. The force can saturate
@@ -214,7 +219,7 @@ and $20\unit{Hz}$, the suppressed neuron fires at $0.20$, $0.098$
 and $0.047\unit{Hz}$, respectively.
 
 \begin{center}
-\input{tmp/bit_paths.tex}
+\input{\moonassets/tmp/bit_paths.tex}
 \captionof{figure}{Quantized differential control with a windowed decoder.
 Rows give the peak rate per neuron and columns the total neuron count.
 Dots show the first ten trials every $200\unit{ms}$. Orange highlights
@@ -245,8 +250,8 @@ bit and a dedicated magnitude bit.
 \begin{center}
 \captionof{table}{Word assignment at a $10\unit{Hz}$ peak.
 Survival probability with 500 fresh trials at
-each of 20 starts. Each uncertainty is one Monte Carlo standard
-deviation of the estimate, accounting for the fixed starts.
+each of 20 starts. Each uncertainty is a Monte Carlo standard
+error accounting for the fixed starts.
 The direct rule uses its own tuned parameters and fair ties.
 The other rows use Table~\ref{tab:bit-settings} with the indicated
 word assignment and tie rule.}
@@ -262,7 +267,7 @@ Sender and decoder & 4 neurons & 8 neurons & 12 neurons\\
 \end{center}
 
 \begin{center}
-\captionof{table}{Windowed differential control using Gray coding and
+\captionof{table}{Quantized differential control with Gray coding and
 the weaker magnitude on ties. Each row uses 10,000 trials, equally
 divided among 20 starts. The $10\unit{Hz}$ rows reproduce the final
 row of Table~\ref{tab:bit-rules}. Mean duration is capped at $60\unit{s}$.}
@@ -270,7 +275,7 @@ row of Table~\ref{tab:bit-rules}. Mean duration is capped at $60\unit{s}$.}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrlrrr@{}}
 \toprule
-$f_{\max}$ (Hz) & Neurons & Decoder & Passes & Mean (s) & Survival probability\\
+$f_{\max}$ (Hz) & Neurons & Decoder & Survivors & Mean (s) & Survival probability\\
 \midrule
 \bitScores
 \bottomrule
@@ -290,5 +295,5 @@ neurons. The sample standard error is then zero. A failure probability
 as high as about three in 10,000 is still compatible with this result
 at the one-sided $95\%$ confidence level.
 
-Run \texttt{python3 moon\_bits.py --search} in \path{docs} to repeat
+Run \texttt{python3 moon\_bits.py --search} in the assets directory to repeat
 the search and validation.

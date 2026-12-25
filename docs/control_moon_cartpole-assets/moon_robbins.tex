@@ -1,0 +1,99 @@
+\clearpage
+\section{Two-neuron control and the Robbins experiment}
+\label{app:robbins}
+Robbins et al.\ stimulated two input units and recorded two separate
+output units. In Section~\ref{sec:two-sided}, one pair ($N=1$) supplies
+the entire signal path. In both designs the channels exchange roles
+when the tilt changes sign.
+
+For the paper's decoder, let $d_k$ be the difference in output spike counts
+in window $k$, taking the rightward channel first. Let $\bar d_k$ be the
+smoothed difference. Subtracting the two filtered counts gives
+\begin{equation}
+\label{eq:robbins-decoder}
+ \bar d_k=0.20\,\bar d_{k-1}+0.80\,d_k,\qquad
+ F_{k+1}=(10\unit{N})\max(-1,\min(1,\bar d_k)).
+\end{equation}
+
+\begin{center}
+\begin{tikzpicture}[x=1bp,y=1bp,font=\footnotesize,
+  stage/.style={draw=black!35,rounded corners=3bp,align=center,
+                minimum height=29bp,inner sep=2bp},
+  flow/.style={->,>=stealth,semithick,draw=black!75}]
+\definecolor{drive}{HTML}{285F9A}
+\definecolor{sense}{HTML}{A33F0F}
+\foreach \y/\title in {58/{(a) Robbins et al.\ (2026)},0/{(b) Section~\ref{sec:two-sided}, one pair}}{
+  \node[anchor=west,font=\small\bfseries] at (0,\y+24) {\title};
+  \node[stage,minimum width=41bp] (in\y) at (23,\y) {Tilt $\theta$};
+  \node[stage,minimum width=48bp] (out\y) at (398,\y) {Force $F$};
+}
+\node[stage,draw=drive,fill=drive!6,minimum width=89bp] (stim) at (105,58)
+  {Stimulate two\\input units};
+\node[stage,minimum width=72bp,fill=black!4] (tissue) at (202,58)
+  {Organoid\\network};
+\node[stage,draw=sense,fill=sense!6,minimum width=103bp] (read) at (306,58)
+  {Smooth two output\\counts and subtract};
+\draw[flow] (in58)--(stim);
+\draw[flow] (stim)--(tissue);
+\draw[flow] (tissue)--(read);
+\draw[flow] (read)--(out58);
+\node[stage,draw=drive,fill=drive!6,minimum width=140bp] (pair) at (130,0)
+  {Set firing probabilities\\of neurons A and B};
+\node[stage,draw=sense,fill=sense!6,minimum width=140bp] (diff) at (287,0)
+  {Subtract counts from\\the same pair, $C_A-C_B$};
+\draw[flow] (in0)--(pair);
+\draw[flow] (pair)--(diff);
+\draw[flow] (diff)--(out0);
+\end{tikzpicture}
+\captionof{figure}{From pole tilt to cart force during a control window.
+The upper path omits the separate training electrodes used between episodes.}
+\label{fig:robbins-paths}
+\end{center}
+
+\begin{center}
+\captionof{table}{Windowed control with two input channels. The simulation
+uses the two-neuron, $10\unit{Hz}$ case in Figure~\ref{fig:noise}.}
+\label{tab:robbins-comparison}
+\small
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\toprule
+Feature & Robbins et al.\ (2026) & Section~\ref{sec:two-sided}\\
+\midrule
+Angle sets & Stimulation frequencies & Spike probabilities\\
+Angle mapping & Squared offset sine & Calibrated quadratic, Eq.~\eqref{eq:differential-map}\\
+Upright rate & $\approx1.1\unit{Hz}$ stimulation$^{*}$ & $1.0\unit{Hz}$ firing\\
+Rates at $16^\circ$ & $0.80$ and $8.9\unit{Hz}$ stimulation$^{*}$ & $0.098$ and $10\unit{Hz}$ firing\\
+Count window & $200$ or $300\unit{ms}$ & $200\unit{ms}$\\
+Previous value's weight & $0.20$ per output & Zero (no smoothing)\\
+Force rule & Clip difference to $\pm1$, scale by $10\unit{N}$ & $30\unit{N/rad}$ times $y$, no clipping\\
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\paragraph{What one extra spike does.}
+With equal previous outputs, one excess spike gives $8.0\unit{N}$ in
+Eq.~\eqref{eq:robbins-decoder}. In our model it represents $5.0^\circ$
+and gives $2.6\unit{N}$ by Eq.~\eqref{eq:differential-decoder}.
+Robbins et al.\ report no comparison with smoothing disabled.
+
+\paragraph{What the experiment establishes.}
+Reducing the stimulation frequency at one input does not establish that
+an output neuron can be driven below its spontaneous firing rate.
+Our two-neuron simulation assumes this ability and independent spike
+draws. The 468 successes in 1,000 trials in Table~\ref{tab:spikes}
+therefore describe an idealized channel on the lunar cartpole.
+
+\medskip
+\noindent{\footnotesize $^{*}$The table gives the stimulation rates
+reported in the paper's text. For the two stimulation frequencies $f_1,f_2$,
+write the paper's scale as $a_R=7$ and offset as $b_R=0.15$.
+Its Eq.~(6) gives $f_{1,2}=a_R(b_R\mp\sin\theta)^2$.
+Substitution gives $0.16\unit{Hz}$ at upright and $0.11$ and
+$1.3\unit{Hz}$ at $16^\circ$. The printed parameters and reported rates disagree.\par}
+\medskip
+\noindent{\footnotesize Source\quad A. Robbins et al.,
+\href{https://doi.org/10.1016/j.celrep.2026.116984}{\emph{Goal-directed learning in cortical organoids}},
+\emph{Cell Reports} \textbf{45}, 116984 (2026), Fig.~1 and STAR Methods,
+Eqs.~(6)--(7), PDF pp.~20--21.\par}

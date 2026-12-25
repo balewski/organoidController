@@ -1,8 +1,9 @@
 \newpage
 \section{Five controllers with four neurons at 10 Hz}
 \label{sec:five-methods}
-All five controllers use four neurons, gain $K_P=2Mg$ and a
-$200\unit{ms}$ windowed decoder. The three differential designs
+Each controller uses four neurons and a $200\unit{ms}$ windowed decoder.
+Two-sided differential control uses $K_P=30\unit{N/rad}$ without
+smoothing. The other four retain $K_P=2Mg$. The three differential designs
 use $10\unit{Hz}$ as the peak firing rate. The carrier and quantized
 one-sided designs use $10\unit{Hz}$ at upright and require peaks of
 $20\unit{Hz}$. The same frequency label therefore implies different
@@ -12,31 +13,32 @@ requirements for the neurons.
 \captionof{table}{Settings from Sections~4--8. The angle scale is
 $E$. Counts $C_A$ and $C_B$ cover two neurons each and $C$ covers all
 four. The step gives the change in decoded angle per excess spike.
-The last controller directly decodes a sign bit $S$ and a magnitude
-bit $W$.}
+For the last controller $\hat S$ and $\hat W$ are the decoded sign and magnitude bits.}
 \label{tab:four-build}
 \small
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule
-Controller & Peak (Hz) & $E$ (deg) & Readout & Step (deg) & Force (N)\\
+Controller & Law & Peak (Hz) & $E$ (deg) & Readout & Step (deg) & Force (N)\\
 \midrule
-Two-sided differential & 10 & 10 & $C_A-C_B$ & 2.5 & Continuous\\
-One-sided differential & 10 & 8.0 & $C_A-C_B$ & 2.2 & Continuous\\
-Carrier & 20 & 7.0 & $C-8$ & 0.88 & Continuous\\
-Quantized one-sided & 20 & 6.0 & $C-8$ & 0.75 & $\pm5.0,\ \pm10$\\
-Quantized differential & 10 & 10 & $S,W$ & --- & $\pm3.0,\ \pm6.0$\\
+Two-sided differential & \eqref{eq:differential-decoder} & 10 & 10 & $C_A-C_B$ & 2.5 & Continuous\\
+One-sided differential & \eqref{eq:one-sided-decoder} & 10 & 8.0 & $C_A-C_B$ & 2.2 & Continuous\\
+Carrier & \eqref{eq:carrier-decoder} & 20 & 7.0 & $C-8$ & 0.88 & Continuous\\
+Quantized one-sided & \eqref{eq:quantized-feedback} & 20 & 6.0 & $C-8$ & 0.75 & $\pm5.0,\ \pm10$\\
+Quantized differential & \eqref{eq:bit-decoder} & 10 & 10 & $\hat S,\hat W$ & --- & $\pm3.0,\ \pm6.0$\\
 \bottomrule
 \end{tabular*}
 \end{center}
 
 \subsection{Trajectories from the same starting state}
 \begin{center}
-\input{tmp/four_paths.tex}
+\input{\moonassets/tmp/four_paths.tex}
 \captionof{figure}{Five controllers with a windowed decoder. Each
 panel starts at $-2.9^\circ$ and $-0.23\unit{deg/s}$, the highlighted
 state in Figure~\ref{fig:p}. Dots show the first ten trials every
 $200\unit{ms}$, with the first in orange. Counts give the number of
 trials staying within the dashed $\pm16^\circ$ limits for $60\unit{s}$.
+Panel (a) uses fresh draws for the center panel of Figure~\ref{fig:noise}.
 Panels (d) and (e) repeat the four-neuron, $10\unit{Hz}$ cases in
 Figures~\ref{fig:four-timing} and~\ref{fig:bit-paths}.}
 \label{fig:four-paths}
@@ -114,26 +116,25 @@ Figure~\ref{fig:p}. A trial fails at the first update outside
 $\pm16^\circ$, including the final update at $60\unit{s}$.
 
 \begin{center}
-\input{tmp/four_survival.tex}
+\input{\moonassets/tmp/four_survival.tex}
 \captionof{figure}{Survival with a windowed decoder for all five
 controllers. Each curve shows the fraction of 10,000 trials still
-inside the cone at each $200\unit{ms}$ update. Among designs with a
-$10\unit{Hz}$ peak, the left and right insets show the highest and
-lowest survival, respectively. They plot tilt versus time for the ten
+inside the cone at each $200\unit{ms}$ update. The left and right insets
+show the highest and lowest survival, respectively. They plot tilt versus time for the ten
 trials in Figure~\ref{fig:four-paths}(a,b). Darker dots mark the first
 trial and dashed lines mark $\pm16^\circ$.}
 \label{fig:four-survival}
 \end{center}
 
 \begin{center}
-\captionof{table}{Four neurons at $10\unit{Hz}$ with the original
-mappings. Mean duration is capped at $60\unit{s}$. The final column
-gives the survival probability and one Monte Carlo standard deviation
-of its estimate.}
+\captionof{table}{Four neurons at $10\unit{Hz}$. Two-sided differential
+control uses $K_P=30\unit{N/rad}$ and the others use $2Mg$.
+Mean duration is capped at $60\unit{s}$. The final column
+gives survival probability and its Monte Carlo standard error.}
 \label{tab:four-scores}
 \begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
 \toprule
-Controller & Passes & Mean (s) & Survival probability\\
+Controller & Survivors & Mean (s) & Survival probability\\
 \midrule
 \fourScores
 \bottomrule
@@ -146,24 +147,23 @@ estimates with equal weights. The first four controllers share random
 draws, so we use paired differences. The quantized differential
 controller uses independent draws. For comparisons involving it we
 add the two estimated variances. We treat differences smaller than
-one standard deviation of the difference as equivalent.
+one standard error of the difference as equivalent.
 
 \paragraph{Results.}
-Quantized one-sided and two-sided differential control share first
-place under this criterion. Two-sided differential control leads
-among the designs limited to a $10\unit{Hz}$ peak. It exceeds
-quantized differential control by \twoOverBits. Quantized differential
-control in turn exceeds the continuous carrier by \bitsOverCarrier.
-One-sided differential control has the lowest survival probability.
-It is the only design that keeps every neuron at or above
-$1.0\unit{Hz}$.
+Two-sided differential control leads quantized one-sided control by
+\twoOverFour. One-sided differential control ranks last. The ranking
+includes the choice of gain. Repeating the two-sided trials at $2Mg$
+gave \originalGainScore, so lowering the gain alone improved survival by
+\gainChange. Section~\ref{sec:gain-validation} checks this improvement
+with one million fresh trials across the same 20 starts.
 
 \newpage
 \section{Pooled control and implementation choices}
 \label{sec:comparison}
 \subsection{Does the force rule help with the same rate mapping?}
-The carrier and quantized one-sided designs differ in both
-their full-scale angles and their force rules. We tested each
+Carrier control uses Eq.~\eqref{eq:carrier-decoder}. Quantized one-sided
+control uses Eqs.~\eqref{eq:force-levels} and~\eqref{eq:quantized-feedback}.
+Their full-scale angles also differ. We tested each
 force rule with each of the two mappings. A preliminary run favored
 $7.0^\circ$ for the quantized one-sided design. Table~\ref{tab:four-match}
 uses a separate set of 10,000 trials per case to check that finding.
@@ -179,12 +179,12 @@ the combined effect of these choices.
 \begin{center}
 \captionof{table}{Independent check with matched rate mappings.
 Entries are survival probabilities or paired differences with one
-standard deviation of the estimate. The gain column gives quantized one-sided
-survival minus continuous carrier survival.}
+standard error. The change column gives quantized one-sided
+survival minus carrier survival.}
 \label{tab:four-match}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
 \toprule
-$E$ (deg) & Continuous carrier & Quantized one-sided & Gain\\
+$E$ (deg) & Carrier & Quantized one-sided & Change\\
 \midrule
 \fourMatch
 \bottomrule
@@ -192,24 +192,26 @@ $E$ (deg) & Continuous carrier & Quantized one-sided & Gain\\
 \end{center}
 
 Moving the full-scale tilt of the pooled controller from $6.0^\circ$ to
-$7.0^\circ$ improves survival by \vsSix. The $7.0^\circ$ version
-also exceeds two-sided control by \checkTwo\ in the independent
-check. The original tuning search used 600 trials per finalist
+$7.0^\circ$ improves survival by \vsSix. In this independent check,
+the $7.0^\circ$ version and two-sided differential control at $30\unit{N/rad}$
+are equivalent within one standard error of their paired difference.
+The original tuning search used 600 trials per finalist
 and selected one force scale across nine configurations.
 The focused check compares just two angles at $G=5.0\unit{N}$.
 Other mappings may perform better.
 
 \subsection{Which controller to try first}
 For four neurons that can follow a $10\unit{Hz}$ carrier across
-$0$ to $20\unit{Hz}$, the strongest tested choice is the quantized
-one-sided controller with $E=7.0^\circ$. The encoder is the one in
+$0$ to $20\unit{Hz}$, the quantized one-sided controller with
+$E=7.0^\circ$ offers comparable survival using a single pooled count.
+The encoder is the one in
 Figure~\ref{fig:carrier-raster}. Pool the four counts and use the
 force rule in Eq.~\eqref{eq:quantized-feedback} with $G=5.0\unit{N}$.
 The $6.0^\circ$ version in Figure~\ref{fig:qforce} remains the
 reference for the original comparison.
 
 \paragraph{Example with the $7.0^\circ$ mapping.}
-A pooled count of 12 gives $\hat\theta=7.0^\circ(12/8-1)=3.5^\circ$.
+A pooled count of 12 gives $y=7.0^\circ(12/8-1)=3.5^\circ$.
 The proportional request is $2.2\unit{N}$. If the previous error
 was zero, apply $+5.0\unit{N}$ and store $-2.8\unit{N}$.
 The same count in the next window now gives a negative sum, so the
@@ -223,5 +225,5 @@ This comparison assumes independent neurons, immediate
 rate modulation and stable calibration. \ref{app:correlation}
 tests how correlated firing probabilities affect two-sided differential control.
 
-Run \texttt{python3 moon\_compare.py} in \path{docs} after
-\texttt{python3 moon\_quantized.py --render} to reproduce the focused tests.
+To repeat these tests, run \texttt{python3 moon\_quantized.py --render}
+in the assets directory, then run \texttt{python3 moon\_compare.py}.

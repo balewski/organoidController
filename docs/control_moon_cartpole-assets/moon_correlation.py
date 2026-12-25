@@ -1,4 +1,4 @@
-"""Appendix C. Run from docs with Python 3 and a C++17 compiler."""
+"""Appendix C. Run from this directory with Python 3 and a C++17 compiler."""
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from itertools import product

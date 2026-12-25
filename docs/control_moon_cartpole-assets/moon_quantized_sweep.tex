@@ -1,13 +1,14 @@
-\section{Pooled four-force control across nine configurations}
+\section{Quantized one-sided control across nine configurations}
 \label{app:four-sweep}
-The main comparison uses four neurons and a $10\unit{Hz}$ carrier.
+We use Eq.~\eqref{eq:quantized-feedback} for quantized one-sided control.
+The smaller force magnitude $G$ sets the four levels.
 Here we repeat the search over 4, 8 and 12 neurons and
 carriers of $5.0$, $10$ and $20\unit{Hz}$. The force scale is shared
 across all nine combinations.
 
 \subsection{Selecting the rate mapping and force scale}
 For each neuron count and baseline we tested the smooth carrier curves
-of Section~\ref{sec:carrier-mapping}. The full-scale angle $E$, central slope $\alpha$ and
+of Eq.~\eqref{eq:carrier-map}. The full-scale angle $E$, central slope $\alpha$ and
 exponent $n$ determine how strongly the rate responds to tilt.
 For direct thresholds we also tested a stepped encoder. It uses a
 fixed fraction of the full rate excursion for $0<|\theta|<E$ and
@@ -54,7 +55,7 @@ The two direct decoders have separately tuned scales and thresholds.}
 \multicolumn{2}{c}{Channel}&\multicolumn{4}{c}{With error correction}&
 \multicolumn{2}{c}{Direct}&Corrected\\
 \cmidrule(lr){1-2}\cmidrule(lr){3-6}\cmidrule(lr){7-8}\cmidrule(l){9-9}
-$f_c$ (Hz)&$M_n$&$E$ (deg)&$\alpha$&$n$&Mean (s)&Stepped&Smooth&Smooth\\
+$f_c$ (Hz)&$N_{\rm tot}$&$E$ (deg)&$\alpha$&$n$&Mean (s)&Stepped&Smooth&Smooth\\
 \midrule
 \qrows
 \bottomrule
@@ -69,7 +70,7 @@ The search does not establish a global optimum.
 \newpage
 \subsection{How a four-force controller balances the pole}
 \begin{center}
-\resizebox{0.96\linewidth}{!}{\input{tmp/quantized_grid.tex}}
+\resizebox{0.96\linewidth}{!}{\input{\moonassets/tmp/quantized_grid.tex}}
 \captionof{figure}{Quantized control with error correction.
 Each panel shows ten of the 20 initial states, sampled every
 $0.20\unit{s}$ until failure or $60\unit{s}$. Orange highlights the first shown. The dashed lines
@@ -85,22 +86,22 @@ The trials span all 20 starts, whereas Figure~\ref{fig:four-timing}
 uses only the highlighted start. Section~\ref{sec:comparison}
 checks the $7.0^\circ$ alternative on independent trials.
 
-Run \texttt{python3 moon\_quantized.py} in \path{docs} to repeat the
+Run \texttt{python3 moon\_quantized.py} in the assets directory to repeat the
 search. The \texttt{--render} option reuses the selected parameters
 and reruns validation.
 
 \newpage
 \subsection{Windowed comparison across nine configurations}
-We tested two-sided differential, carrier and four-force control
+We tested two-sided differential, carrier and quantized one-sided control
 with 50 fresh trials at each of 20 starts, pairing draws across
-methods. Each controller uses $200\unit{ms}$ readout and must keep
+methods. All three use $K_P=2Mg$ and $200\unit{ms}$ readout and must keep
 all 300 sampled tilts inside $\pm16^\circ$.
 Section~\ref{sec:five-methods} compares all five controllers with four
 neurons at $10\unit{Hz}$.
 
 \paragraph{Original encoders.}
 Section~4 uses a $1.0\unit{Hz}$ resting rate and labels each channel
-by its peak. Section~\ref{sec:carrier} and the four-force controller label channels
+by its peak. The carrier and quantized one-sided controllers label channels
 by their baseline. For example, a $10\unit{Hz}$ label permits a peak
 of $10\unit{Hz}$ in Section~4 and $20\unit{Hz}$ in the other two methods.
 
@@ -109,18 +110,22 @@ of $10\unit{Hz}$ in Section~4 and $20\unit{Hz}$ in the other two methods.
 For a second comparison all three methods use the same baseline $f_c$
 and excursion $A=f_c$. In the differential variant, half the neurons receive
 $f_c+Aq_c$ and half receive $f_c-Aq_c$, where $q_c$ is the signed
-modulation fraction from Section~\ref{sec:carrier-mapping}. We use the difference in group
-counts for $d$. The pooled carrier uses the total count minus $C_0$.
-Both issue $F=K_P E d/(M_n h A)$ and use the same 72 candidate curves
-as the four-force decoder, tuned separately for each channel.
+modulation fraction from Eq.~\eqref{eq:carrier-map}. Let $d_k$ be the count difference
+$C_{A,k}-C_{B,k}$ for differential control or $C_k-C_{\rm ref}$ for
+carrier control. Both use the same force law.
+\begin{equation}
+\label{eq:matched-range}
+ F_{k+1}=\frac{K_P E\,d_k}{N_{\rm tot}h A}.
+\end{equation}
+We tune the same 72 candidate curves separately for each channel.
 At full modulation one differential group is silent while the other
 fires at $2f_c$. The pooled carrier drives all neurons together.
 
 \begin{center}
 \captionof{table}{Probability of surviving $60\unit{s}$, reported as
-the estimate $\pm$ one standard deviation of that estimate. Each entry
+the estimate $\pm$ one standard error. Each entry
 uses 1,000 trials per channel. The mean weights the nine channels equally.
-The four-force column applies to both comparisons.}
+The quantized column applies to both comparisons.}
 \label{tab:qcompare}
 \small
 \setlength{\tabcolsep}{2pt}
@@ -130,7 +135,7 @@ The four-force column applies to both comparisons.}
 \multicolumn{2}{c}{Channel}&\multicolumn{2}{c}{Original mappings}&
 \multicolumn{3}{c}{Matched baseline and range}\\
 \cmidrule(lr){1-2}\cmidrule(lr){3-4}\cmidrule(l){5-7}
-Hz&$M_n$&Differential&Carrier&Differential&Carrier&Four forces\\
+Hz&$N_{\rm tot}$&Two-sided&Carrier&Differential&Carrier&Quantized\\
 \midrule
 \qcompare
 \bottomrule
@@ -139,11 +144,11 @@ Hz&$M_n$&Differential&Carrier&Differential&Carrier&Four forces\\
 
 We estimate uncertainty separately for each initial state and
 combine the independent variances with equal weights. Methods are
-equivalent when their difference is smaller than one standard deviation
+equivalent when their difference is smaller than one standard error
 of the paired difference.
 
 \paragraph{Survival across all nine configurations.}
-Four-force control had the highest mean survival in both comparisons.
+Quantized one-sided control had the highest mean survival in both comparisons.
 With matched firing ranges, differential and carrier encoding were
 equivalent. The four-force controller stores a rounding error and
 limits the requested force, so these results describe the whole

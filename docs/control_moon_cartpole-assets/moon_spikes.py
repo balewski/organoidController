@@ -128,7 +128,7 @@ def timeline(enc,filename,*,one_sided=False,force=None):
             emit(r'''\node[text=ink,fill=ink!3,inner sep=1.5pt] at (190,168)
   {$R(p)=\dfrac{p}{(1+3p)\Delta}$};''')
             args = ((r'p_{\rm on}(\theta_+)',r'p_{\rm on}(\theta_-)') if one_sided
-                    else (r'p_0 e^{u(\theta)}',r'p_0 e^{-u(\theta)}'))
+                    else (r'p_0 e^{\lambda(\theta)}',r'p_0 e^{-\lambda(\theta)}'))
             for group,x,arg in zip('AB',(47.5,332.5),args):
                 emit(r'\node[text=bank%s,font=\footnotesize\bfseries] at (%g,167) {Group %s};'
                      %(group,x,group))

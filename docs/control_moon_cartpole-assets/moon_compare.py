@@ -1,13 +1,13 @@
 """Pooled four-force sweep and five-controller comparison at 10 Hz. Run after moon_quantized.py --render for the report."""
 from concurrent.futures import ThreadPoolExecutor
 import json
-from math import hypot, radians
+from math import radians
 
 import moon_bits as bits
 import moon_quantized as q
 import moon_one_sided as one
 from moon_carrier import SELECTED
-from moon_population import H, KP, OUT, START, STEPS, TRIALS, TUNED
+from moon_population import H, KP, OUT, START, STEPS, TRIALS, TUNED, TWO_SIDED_KP
 from moon_spikes import sig, population_paths
 
 CELL = (10,4)
@@ -39,9 +39,11 @@ def simulate():
             peak,neurons = CELL
             assert neurons==4
             return bits.run(1,[bits.SELECTED[1]],runs,seed,starts,max(1,traces),peak)
-        method,spec = specs[key]
+        # Keep an original-gain reference for the paired comparison and Appendix E.
+        method,spec = specs['two' if key=='originalGain' else key]
         return q.run(CELL,method,spec,runs,seed,starts,traces,
-                     paired_table=other if key=='one' else None)
+                     paired_table=other if key=='one' else None,
+                     gain=TWO_SIDED_KP if key=='two' else KP)
     mirror = tuple(-x for x in START)
     sets = dict(all=(TESTS,15000000,q.STARTS,0),
                 window=(TRIALS,15100000,[START],10),
@@ -49,6 +51,7 @@ def simulate():
     sets['check'] = (TESTS,15400000,q.STARTS,0)
     jobs = [(group,key) for group in sets for key in (specs if group=='check' else NAMES)]
     jobs += [('all','poolSix'),('all','fourSeven')]
+    jobs += [(group,'originalGain') for group in ('all','window')]
     results = {s:{} for s in sets}
     with ThreadPoolExecutor(5) as pool:
         for (s,k),row in zip(jobs,pool.map(task,jobs)):
@@ -233,14 +236,10 @@ def render(results):
         macro('fourMatch',[[edge,q.probability_cell([check],x),q.probability_cell([check],y),
                             r'$%.3f\pm%.3f$'%q.estimate([check],y,x)]
                            for edge,x,y in [('6.0','poolSix','four'),('7.0','pool','fourSeven')]])
-        # The bit encoder uses its own random stream, so add independent variances.
-        p_bits,sd_bits = q.estimate([first],'bits')
-        for name,key in [('twoOverBits','two'),('bitsOverCarrier','pool')]:
-            p,sd = q.estimate([first],key)
-            gap = p-p_bits if key=='two' else p_bits-p
-            print(r'\def\%s{$%.3f\pm%.3f$}'%(name,gap,hypot(sd_bits,sd)),file=f)
-        for name,series,x,y in [('vsTwo',first,'four','two'),('vsCarrier',first,'four','pool'),
-                                ('vsSix',check,'fourSeven','four'),('checkTwo',check,'fourSeven','two')]:
+        print(r'\def\originalGainScore{%s}'%q.probability_cell([first],'originalGain'),file=f)
+        for name,series,x,y in [('twoOverFour',first,'two','four'),('gainChange',first,'two','originalGain'),
+                                ('sameGainGap',first,'originalGain','one'),
+                                ('vsSix',check,'fourSeven','four')]:
             print(r'\def\%s{$%.3f\pm%.3f$}'%((name,)+q.estimate([series],x,y)),file=f)
 
 

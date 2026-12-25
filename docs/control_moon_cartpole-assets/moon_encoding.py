@@ -1,4 +1,4 @@
-"""Compare lunar P-control encoders. Run python3 moon_encoding.py from docs/.
+"""Compare lunar P-control encoders. Run python3 moon_encoding.py from this directory.
 Only the standard library and a C++17 compiler are required.
 """
 from array import array

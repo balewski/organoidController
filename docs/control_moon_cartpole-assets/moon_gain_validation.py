@@ -1,6 +1,6 @@
 """Fresh paired validation of gain and smoothing in Appendix E.
 
-Run from docs with python3 moon_gain_validation.py to regenerate the
+Run from this directory with python3 moon_gain_validation.py to regenerate the
 joint outcome counts. --render uses existing counts when available.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +9,7 @@ import json
 import sys
 
 import moon_quantized as q
-from moon_population import H, KP, LIMIT, OUT, START, STEPS, TUNED
+from moon_population import H, KP, LIMIT, OUT, START, STEPS, TUNED, TWO_SIDED_KP
 from moon_smoothing import PRIMARY
 
 TRIALS = 1_000_000
@@ -17,6 +17,7 @@ BLOCK = 20_000
 # Freeze settings before generating validation trials. The first two
 # define the original and retuned unsmoothed references.
 SETTINGS = [(KP,0.), (30.,0.), (30.,.01), (30.,.05), (30.,.10), (29.,0.), (31.,0.)]
+assert SETTINGS[1] == (TWO_SIDED_KP,0.)
 GROUPS = [('single',60_000_000,[START]), ('all',62_000_000,q.STARTS)]
 DATA = OUT/'gain_validation.json'
 
@@ -89,7 +90,7 @@ def render(counts):
         gain,beta=SETTINGS[i]
         if i in (5,2):
             table.append(r'\midrule')
-        label={0:r'Section~\ref{sec:two-sided}',1:r'\textbf{New baseline}'}.get(
+        label={0:'Original gain',1:r'\textbf{New baseline}'}.get(
             i,'Nearby gain' if beta==0 else 'Smoothed')
         gain_label=r'$2Mg$' if i==0 else f'{gain:g}'
         cells=[label,gain_label,f'{beta:.2f}']

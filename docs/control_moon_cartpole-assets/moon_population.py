@@ -15,6 +15,8 @@ RATES, PAIRS, TILTS = (5, 10, 20), (1, 2, 4), (1, 5, 10, 15)
 TRIALS = 1000
 # Full scale in degrees, central slope, exponent.
 TUNED = (10, .60, 2)
+# Section 4 uses the unsmoothed gain validated in Appendix E.
+TWO_SIDED_KP = 30.
 GRID = 8192
 START = initial_states()[-1]
 OUT = Path(__file__).with_name('tmp')
@@ -167,7 +169,7 @@ def moving_count(rng, enc, group, t, w, upper, skip):
     return n, i-BINS
 
 
-def feedback(enc,size,windowed):
+def feedback(enc,size,windowed,gain):
     scale = enc.step(size)
     retained = []
     successes = intervals = 0
@@ -193,7 +195,7 @@ def feedback(enc,size,windowed):
                     c,skip[j] = count(stream,ps[j%2],skip[j])
                 n += c if j%2 == 0 else -c
             signal = n*scale
-            f = KP*signal
+            f = gain*signal
             if windowed:
                 previous,f = f,previous
             if trial == 0:
@@ -211,19 +213,19 @@ def feedback(enc,size,windowed):
                 paths=retained, trace=trace)
 
 
-def study(encoder=Encoder,output=DATA):
+def study(encoder=Encoder,output=DATA,*,gain=TWO_SIDED_KP):
     results = []
     for peak in RATES:
         enc = encoder(peak)
         for size in PAIRS:
             total = 2*size
             rows = [reconstruction(enc,size,t,1000000+peak*10000+total*100+t) for t in TILTS]
-            later = feedback(enc,size,True)
+            later = feedback(enc,size,True,gain)
             results.append(dict(peak=peak,pairs=size,total=total,b=enc.b,unit=degrees(enc.step(size)),
                                 rows=rows,later=later))
             print(peak,size,later['survivors'],flush=True)
     OUT.mkdir(exist_ok=True)
-    output.write_text(json.dumps(dict(results=results)))
+    output.write_text(json.dumps(dict(gain=gain,results=results)))
     return results
 
 

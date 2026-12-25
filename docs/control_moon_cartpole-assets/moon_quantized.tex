@@ -1,0 +1,158 @@
+\newpage
+\section{Quantized one-sided control with four force levels}
+\label{sec:four}
+\input{\moonassets/tmp/quantized_tables.tex}
+\input{\moonassets/tmp/four_tables.tex}
+Here \emph{one-sided} means that all $N_{\rm tot}$ neurons share one
+rate. The receiver rounds the force. Let $G=5.0\unit{N}$ be the smaller
+force magnitude. The quantizer $Q$ selects the nearest of $\pm G,\pm2G$.
+Ties favor larger magnitudes, with a random sign at zero. Let $E$ be the
+full-scale tilt, $f_c$ the carrier and $C_{\rm ref}=N_{\rm tot}h f_c$
+the upright count. From the pooled count $C_k$ in window $k$, compute
+the decoded signal $y_k$ and limited request $u_k$ using $K_P=2Mg$.
+\begin{equation}
+ \label{eq:force-levels}
+ y_k=E(C_k/C_{\rm ref}-1),\qquad
+ u_k=\max(-2G,\min(2G,K_P y_k)).
+\end{equation}
+The receiver adds the stored rounding error $r_k$ in newtons.
+\begin{equation}
+ \label{eq:quantized-feedback}
+ \boxed{F_{k+1}=Q(u_k+r_k)\in\{-2G,-G,+G,+2G\},\quad
+ r_{k+1}=u_k+r_k-F_{k+1}.}
+\end{equation}
+We choose $F_0=\pm G$ with equal probability and set $r_0=-F_0$.
+
+\subsection{From tilt to the pooled firing rate}
+The central slope $\alpha$ and exponent $n$ determine the signed
+modulation $q_c$ at normalized tilt magnitude $z$. Each neuron fires
+at rate $f(\theta)$, with full excursion $A=f_c$.
+\begin{equation}
+ \label{eq:pooled-rate}
+ z=\min(|\theta|/E,1),\quad
+ q_c=\operatorname{sgn}(\theta)[\alpha z+(1-\alpha)z^n],\quad
+ f(\theta)=f_c(1+q_c).
+\end{equation}
+\begin{center}
+\input{\moonassets/tmp/quantized_raster.tex}
+\captionof{figure}{Quantized one-sided control with four neurons,
+$f_c=10\unit{Hz}$, $E=6.0^\circ$, $\alpha=0.50$ and $n=3$.
+(a) Prescribed tilt. (b) Shared rate and independent spikes.
+(c) Force selected for the next $200\unit{ms}$ window.}
+\label{fig:qforce}
+\end{center}
+
+\newpage
+\subsection{From the requested force to the applied force}
+\paragraph{Example with four neurons.}
+Near upright the rate changes by $\alpha f_c/E$ per unit of tilt,
+or $0.83\unit{Hz/deg}$ in Figure~\ref{fig:qforce}. We retain the
+$4.0\unit{ms}$ minimum spike spacing. Here $C_{\rm ref}=8$.
+One excess spike adds $0.46\unit{N}$ to the request before clipping,
+so 12 spikes request $1.8\unit{N}$.
+
+\paragraph{Direct threshold for comparison.}
+Let $d_k=C_k-C_{\rm ref}$ be the excess count and $K$ a positive
+integer threshold. Let $s_k$ be the sign of $d_k$, chosen randomly
+from $\pm1$ at zero. This alternative stores no error.
+\begin{equation}
+\label{eq:direct-count}
+ F_{k+1}=s_k
+ \begin{cases}
+ G & |d_k|<K,\\
+ 2G & |d_k|\ge K .
+ \end{cases}
+\end{equation}
+
+\paragraph{Carrying the rounding error forward.}
+In Eq.~\eqref{eq:quantized-feedback}, the error stays within $\pm G$.
+Count the initial push as a command with zero request. For the first
+$m$ commands, the sum of requests minus the sum of forces equals
+$r_{m-1}$. This bounds the mean discrepancy by $G/m$.
+The receiver needs no velocity measurement.
+
+\begin{center}
+\input{\moonassets/tmp/four_force_trace.tex}
+\captionof{figure}{Commands for the prescribed ramp in
+Figure~\ref{fig:qforce}. The orange request and blue applied force
+are held for $200\unit{ms}$. The lower trace is the error carried
+into the next decision. After startup each interval uses the preceding count.
+The last count at $20\unit{s}$ would set the next command.}
+\label{fig:qcommands}
+\end{center}
+
+At the settings in Figure~\ref{fig:qforce}, a silent window requests about $-3.7\unit{N}$. Repeatedly applying
+$-5.0\unit{N}$ would push too hard. The stored error occasionally
+changes the sign of the next command. Even when the orange trace
+is constant, the blue trace keeps switching.
+
+\newpage
+\subsection{Windowed control over 60 seconds}
+The carrier frequencies $f_c=5.0$, $10$ and $20\unit{Hz}$ allow
+peak rates of $10$, $20$ and $40\unit{Hz}$, respectively.
+Each panel shows the slope $\alpha$ used in Eq.~\eqref{eq:pooled-rate}.
+
+\begin{center}
+\input{\moonassets/tmp/four_timing.tex}
+\captionof{figure}{Quantized one-sided control with a windowed decoder.
+Rows give the carrier frequency and columns the total neuron count.
+Dots show the first ten trials every $200\unit{ms}$. Orange highlights
+the first trial. Each panel counts how many of 1,000 trials stayed
+within the dashed $\pm16^\circ$ limits for $60\unit{s}$.}
+\label{fig:four-timing}
+\end{center}
+
+\paragraph{What the panels share.}
+Every trial starts from the highlighted state in Figure~\ref{fig:p},
+at $-2.9^\circ$ and $-0.23\unit{deg/s}$. Rates follow the moving
+pole every $1.0\unit{ms}$. Each completed count sets the force for
+the next $200\unit{ms}$ interval. The first push is randomly chosen
+from $\pm5.0\unit{N}$.
+
+\newpage
+\subsection{Survival across all 20 starts}
+We repeat the test with 500 fresh trials at each initial state in
+Figure~\ref{fig:p}. The pooled encoder uses the rate mapping in
+Eq.~\eqref{eq:pooled-rate}. For each combination of carrier frequency
+and population size we use the full-scale angle $E$, central slope
+$\alpha$ and exponent $n$ selected in \ref{app:four-sweep}.
+We keep $G=5.0\unit{N}$ throughout.
+
+\begin{center}
+\captionof{table}{Quantized one-sided control with a windowed decoder. A pass requires all 300 updates inside the cone.
+Mean duration is capped at $60\unit{s}$. The uncertainty is the Monte
+Carlo standard error of survival, calculated within
+each start and combined with equal weights.}
+\label{tab:pooled-sizes}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrrr@{}}
+\toprule
+$f_c$ (Hz) & Neurons & $E$ (deg) & $\alpha$ & $n$ & $C_{\rm ref}$ & Survivors & Mean (s) & Survival probability\\
+\midrule
+\pooledSizes
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\paragraph{What an extra spike does.}
+Before clipping, each excess spike adds $K_P E/C_{\rm ref}$ to the request,
+with $E$ in radians. For eight neurons the full-scale angle stays
+at $8.0^\circ$. Raising the carrier from $5.0$ to $20\unit{Hz}$
+increases $C_{\rm ref}$ from 8 to 32, reducing the force increment from
+$0.61$ to $0.15\unit{N}$. The receiver still chooses among the same
+four forces. Its stored error lets a smaller change in the request
+affect later decisions.
+
+\paragraph{Why pooling helps.}
+For independent neurons the standard deviation of the total count
+grows as $\sqrt{N_{\rm tot}}$ at a fixed firing rate. The upright count
+grows as $N_{\rm tot}$. At fixed $E$ the noise in the force request before
+clipping therefore falls as $1/\sqrt{N_{\rm tot}}$. The four allowed
+commands stay the same.
+
+\paragraph{Interpreting the sweep.}
+The rows change both the firing budget and the selected mapping.
+The higher carrier requires each neuron to sustain a higher peak rate.
+The separate validation in \ref{app:four-sweep} uses 1,000 trials
+per configuration. Section~\ref{sec:comparison} checks the alternative
+$E=7.0^\circ$ mapping with four neurons.

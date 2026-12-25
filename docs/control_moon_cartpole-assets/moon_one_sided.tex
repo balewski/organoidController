@@ -1,41 +1,43 @@
-\section{One-sided differential spike encoding}
+\section{One-sided differential control}
 \label{sec:one}
+Each group contains $N$ neurons. Tilt raises the rate in just one group.
+The other stays at its resting rate. In window $k$ we count spikes
+$C_{A,k}$ and $C_{B,k}$ from both groups. Let $E=8.0^\circ$ be the
+full-scale tilt and $D_+$ the maximum increase in expected count per
+driven neuron above rest. The decoded signal $y_k$ sets the next force.
+\begin{equation}
+ \label{eq:one-sided-decoder}
+ \boxed{y_k=\frac{E(C_{A,k}-C_{B,k})}{N D_+},\qquad
+ F_{k+1}=K_P y_k,\quad K_P=2Mg.}
+\end{equation}
+We start at $F_0=0$. We test $N=1,2,4$ pairs at peak rates of
+$5.0$, $10$ and $20\unit{Hz}$, as in Section~\ref{sec:two-sided}.
+
+\subsection{Drive one group and count both}
+Group A responds to $\theta_+=\max(\theta,0)$ and B to
+$\theta_-=\max(-\theta,0)$. Let $p_{\rm on}$ map the nonnegative input to the
+probability of spiking when ready, with $p_{\rm on}(0)=p_0$. The rate function $R$ is defined in
+Eq.~\eqref{eq:firing-probability}.
 \begin{center}
-\input{tmp/one_sided_timeline.tex}
-\captionof{figure}{The four neurons follow the same tilt as in
-Figure~\ref{fig:channel}. Each group responds to one direction of tilt,
-$\theta_+=\max(\theta,0)$ for A and $\theta_-=\max(-\theta,0)$ for B.
-The firing probability $p_{\rm on}$ starts at the idle value and reaches
-its maximum at $8.0^\circ$ (Section~5.2). As in Figure~\ref{fig:channel},
-$R$ converts probability to rate. Blue dots show the tilt decoded every
-$200\unit{ms}$.}
+\input{\moonassets/tmp/one_sided_timeline.tex}
+\captionof{figure}{One-sided differential control with four neurons
+and a $20\unit{Hz}$ peak. (a) Prescribed tilt from Figure~\ref{fig:channel}.
+(b) Rates and spikes. (c) Decoded signal every $200\unit{ms}$.}
 \label{fig:one-channel}
 \end{center}
 
-\subsection{Drive one group and count both}
-For positive tilt we raise the rate of group A and leave B at its
-resting rate. For negative tilt we raise B and leave A at rest.
-Both groups fire spontaneously at upright. The decoder subtracts
-the two counts, including spikes from the resting group. It receives
-no separate information about the sign of the tilt.
-
-At $7.5\unit{s}$ the true tilt is $+5.0^\circ$. Each neuron in A fires
-at about $10\unit{Hz}$ and each in B at $1.0\unit{Hz}$. At
-$12.5\unit{s}$ the tilt is $-5.0^\circ$ and the rates are reversed.
-The role change at $10\unit{s}$ follows the tilt immediately in the
-model. The controller still waits for each complete count window.
+At $7.5\unit{s}$ the tilt is $+5.0^\circ$. Each neuron in A fires
+at about $10\unit{Hz}$ and each in B at $1.0\unit{Hz}$.
+At $12.5\unit{s}$ the tilt is $-5.0^\circ$ and the rates reverse.
 
 \paragraph{Electrode budget.}
 Assuming one stimulation electrode per neuron, the cartoon requires
 four assigned electrodes, of which at most two are driven at once.
 We count both groups against the 32 stimulation sites available in
 one \href{https://api-docs.mxwbio.com/tutorial_index.html}{MaxLab array configuration}.
-The simulations keep the same 2, 4 and 8 total neurons and peak rates
-of $5.0$, $10$ and $20\unit{Hz}$ as in Section~4.
-
 \newpage
 \subsection{Choosing the angle-to-rate mapping}
-Our figure of merit (FOM) is the probability that the true tilt stays
+Our objective is the probability that the true tilt stays
 within $\pm16^\circ$ for $60\unit{s}$ with windowed readout.
 We give equal weight to the nine combinations of peak rate and
 neuron count. We seek a single mapping for all nine.
@@ -80,7 +82,7 @@ Count fraction $q$ & 0 & 0.22 & 0.63 & 1.0 & 1.0 & 1.0\\
 \end{center}
 
 \paragraph{Calibration and decoding.}
-As in Section~4.2, $m(p)$ is a ready neuron's expected count in one
+As in Section~\ref{sec:spike-map}, $m(p)$ is a ready neuron's expected count in one
 window at eligible-bin probability $p$. Let $p_0$ and $p_{\max}$
 correspond to the resting and peak rates. Define $D_+$ as the largest
 expected count increase per neuron. The active group's probability
@@ -90,19 +92,15 @@ $p_{\rm on}$ and the resting group's probability $p_{\rm off}$ satisfy
  D_+=m(p_{\max})-m(p_0),\qquad
  m(p_{\rm on})=m(p_0)+qD_+,\qquad p_{\rm off}=p_0 .
 \end{equation}
-We invert $m$ once by tabulation. With $N$ neurons per group, counts
-$C_A,C_B$ and $E$ in radians, the angular signal $y$ and next force $F$ are
-\begin{equation}
- \label{eq:one-sided-decoder}
- \boxed{y=\frac{E(C_A-C_B)}{N D_+},\qquad F=K_P y.}
-\end{equation}
-For a fresh window at fixed tilt the mean signal is
-$\operatorname{sgn}(\theta)E q$. This calibration preserves the
-intended nonlinear response even when the resting group spikes.
+We invert $m$ once by tabulation. For positive tilt group A uses
+$p_{\rm on}$ and B uses $p_{\rm off}$. Negative tilt swaps them. At fixed tilt the mean of $y$
+in a fresh window is $\operatorname{sgn}(\theta)E q$. Taking the
+count difference in Eq.~\eqref{eq:one-sided-decoder} removes the expected
+resting contribution, while its noise remains.
 
 \newpage
 \subsection{How noisy is the one-sided signal?}
-We repeat the fixed-tilt test of Section~4.3. Each neuron starts
+We repeat the fixed-tilt test of Section~\ref{sec:spike-precision}. Each neuron starts
 ready. The exact distribution includes the independent fluctuations
 of both groups. The standard deviation (SD) describes one window.
 The standard error of the simulated mean (SEM) is the sample SD
@@ -124,14 +122,14 @@ difference between the mean command and the true tilt.
 
 \newpage
 \subsection{Trajectories over 60 seconds}
-We use the same starting tilt of $-2.9^\circ$, angular velocity of
-$-0.23\unit{deg/s}$ and proportional gain $K_P=2Mg$ as in
-Figure~\ref{fig:noise}. The pole moves throughout each $200\unit{ms}$
+We use the same starting tilt of $-2.9^\circ$ and angular velocity of
+$-0.23\unit{deg/s}$ as in Figure~\ref{fig:noise}. One-sided control
+retains $K_P=2Mg$. The pole moves throughout each $200\unit{ms}$
 counting interval. The controller then updates the force.
 
 \begin{center}
-\input{tmp/one_sided_noise.tex}
-\captionof{figure}{One-sided differential encoding with a windowed decoder. Each panel
+\input{\moonassets/tmp/one_sided_noise.tex}
+\captionof{figure}{One-sided differential control with a windowed decoder. Each panel
 gives the number of trials that stayed between the dashed limits for
 $60\unit{s}$. Dots show the first ten trials at $0.20\unit{s}$
 intervals. Orange highlights the first trial. Counts cover 1,000 trials.}
@@ -174,21 +172,22 @@ We use 50 fresh trials per start in each configuration, pairing
 random draws across methods. The first column of probabilities uses
 the two-sided encoder of Section~4. The next two use one-sided drive,
 first with the Section~4 target curve and recalibrated count range,
-then with the selected curve. All three use the same plant and gain.
+then with the selected curve. To isolate the encoding, all three
+columns use $K_P=2Mg$, including the two-sided reference.
 
 \begin{center}
 \captionof{table}{Probability of surviving $60\unit{s}$ with windowed
-readout, with one Monte Carlo standard deviation of each estimate.
+readout. Uncertainties are Monte Carlo standard errors.
 Each row uses 1,000 trials per method, stratified by starting state.
 The last row averages the nine configurations equally.}
 \label{tab:one-fom}
-\input{tmp/one_sided_fom.tex}
+\input{\moonassets/tmp/one_sided_fom.tex}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrr@{}}
 \toprule
 \multicolumn{2}{c}{Channel} & Two-sided & \multicolumn{2}{c}{One-sided}\\
 \cmidrule(lr){1-2}\cmidrule(lr){3-3}\cmidrule(l){4-5}
-$f_{\max}$ (Hz) & Neurons $2N$ & Section~4 curve & Section~4 curve & Tuned curve\\
+$f_{\max}$ (Hz) & Neurons & Section~4 curve & Section~4 curve & Tuned curve\\
 \midrule
 \onesidedrows
 \bottomrule
@@ -199,8 +198,8 @@ Tuning increases the average one-sided survival probability by
 $0.033\pm0.005$. The two-sided encoder retains an average advantage
 of $0.071\pm0.005$ over the tuned one-sided encoder. These differences
 use paired outcomes before rounding. For four neurons at $20\unit{Hz}$
-the two methods agree within one standard deviation of their paired
+the two methods agree within one standard error of their paired
 difference. The one-sided method requires no suppression below rest.
 
-Run \texttt{python3 moon\_one\_sided.py --search} in \path{docs}
+Run \texttt{python3 moon\_one\_sided.py --search} in the assets directory
 to repeat the search and validation.

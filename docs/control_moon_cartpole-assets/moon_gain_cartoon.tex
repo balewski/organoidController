@@ -56,13 +56,13 @@
     \node[font=\small\bfseries,text=accent] at (104,198)
       {(a) Gain too low $\longrightarrow$ pole falls};
     \node[text=accent] at (161,174) {$K_P<K_{\rm crit}$};
-    \input{tmp/moon_low_inset.tex}
+    \input{\moonassets/tmp/moon_low_inset.tex}
   \else
     \colorlet{accent}{cartswing}
     \node[font=\small\bfseries,text=accent] at (104,198)
       {(b) High gain $\longrightarrow$ pole swings, then falls};
     \node[text=accent] at (161,174) {$K_P>K_{\rm crit}$};
-    \input{tmp/moon_p_inset.tex}
+    \input{\moonassets/tmp/moon_p_inset.tex}
   \fi
   \draw[cartink!70,-latex,line width=.8pt]
     ({\startx+\axisx-28},{-28*tan(30)}) -- ++(30:{(4*\stride+44)/cos(30)})

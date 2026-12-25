@@ -58,7 +58,12 @@ if [ ! -f "$tex_file" ]; then
     exit 1
 fi
 
-out_dir=tmp
+doc_name="${tex_file%.tex}"
+pdf_dir=.
+if [ "$doc_name" = control_moon_cartpole ]; then
+    pdf_dir="${doc_name}-assets"
+fi
+out_dir="$pdf_dir/tmp"
 mkdir -p "$out_dir"
 
 if ! command -v pdflatex >/dev/null 2>&1; then
@@ -70,19 +75,21 @@ if ! command -v pdflatex >/dev/null 2>&1; then
     fi
 fi
 
-doc_name="${tex_file%.tex}"
 if [ "$doc_name" = control_moon_cartpole ]; then
-    python3 moon_pd.py
-    python3 moon_spikes.py
-    python3 moon_one_sided.py
-    python3 moon_carrier.py --render
-    python3 moon_quantized.py --render
-    python3 moon_compare.py
-    python3 moon_bits.py
-    python3 moon_correlation.py --render
-    python3 moon_exact.py
-    python3 moon_smoothing.py
-    python3 moon_gain_validation.py --render
+    (
+        cd "$pdf_dir"
+        python3 moon_pd.py
+        python3 moon_spikes.py
+        python3 moon_one_sided.py
+        python3 moon_carrier.py --render
+        python3 moon_quantized.py --render
+        python3 moon_compare.py
+        python3 moon_bits.py
+        python3 moon_correlation.py --render
+        python3 moon_exact.py
+        python3 moon_smoothing.py
+        python3 moon_gain_validation.py --render
+    )
 fi
 # Flatten only the source pages used for the report's journal panels.
 # This avoids importing the publisher's malformed PDF layer metadata.
@@ -103,8 +110,8 @@ pdflatex -interaction=nonstopmode -halt-on-error \
 pdflatex -interaction=nonstopmode -halt-on-error \
     -output-directory="$out_dir" "$tex_file"
 
-pdf_file="${doc_name}.pdf"
-mv -f "${out_dir}/${pdf_file}" .
+pdf_file="${pdf_dir}/${doc_name}.pdf"
+mv -f "${out_dir}/${doc_name}.pdf" "$pdf_file"
 
 echo "Built $pdf_file (auxiliary files in ${out_dir}/)"
 

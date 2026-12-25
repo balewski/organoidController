@@ -7,6 +7,7 @@
 \hypersetup{pdftitle={Controlling the Moon Cartpole},
  pdfauthor={PI Jan Balewski and Frontier Labs AIs}}
 \newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\moonassets}{control_moon_cartpole-assets}
 \raggedbottom
 \title{\vspace{-24pt}\textbf{Controlling the Moon Cartpole}}
 \author{PI Jan Balewski\\
@@ -17,23 +18,23 @@
  \small Intelligence level: December 2026}
 \date{\vspace{-6pt}\today}
 \newcommand{\signaldistribution}[1]{%
-\input{tmp/#1_reconstruction.tex}
+\input{\moonassets/tmp/#1_reconstruction.tex}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrr@{}}
 \toprule
 \multicolumn{3}{c}{Input} & \multicolumn{3}{c}{Exact (deg)} &
 \multicolumn{2}{c}{Simulated (deg)}\\
 \cmidrule(lr){1-3}\cmidrule(lr){4-6}\cmidrule(l){7-8}
-$f_{\max}$ (Hz) & Neurons $2N$ & $\theta$ (deg) & Mean & Bias & SD & Mean $\pm$ SEM & SD\\
+$f_{\max}$ (Hz) & Neurons & $\theta$ (deg) & Mean & Bias & SD & Mean $\pm$ SEM & SD\\
 \midrule
 \reconstructionrows
 \bottomrule
 \end{tabular*}}
 \newcommand{\readoutcounts}[1]{%
-\input{tmp/#1_rates.tex}
+\input{\moonassets/tmp/#1_rates.tex}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrr@{}}
 \toprule
-$f_{\max}$ (Hz) & Neurons $2N$ & Step (deg) & Mean (s) & Successes\\
+$f_{\max}$ (Hz) & Neurons & Step (deg) & Mean (s) & Survivors\\
 \midrule
 \moonrows
 \bottomrule
@@ -43,7 +44,7 @@ $f_{\max}$ (Hz) & Neurons $2N$ & Step (deg) & Mean (s) & Successes\\
 \thispagestyle{empty}
 \begin{center}
 \begin{tikzpicture}
-\node[inner sep=0,anchor=south west] (cover) {\includegraphics[width=.94\linewidth,height=.53\textheight,keepaspectratio]{moon_cartpole.png}};
+\node[inner sep=0,anchor=south west] (cover) {\includegraphics[width=.94\linewidth,height=.53\textheight,keepaspectratio]{\moonassets/moon_cartpole.png}};
 \begin{scope}[shift={(cover.south west)},x={(cover.south east)},y={(cover.north west)}]
 \node[black,font=\Large,fill=white,fill opacity=.88,text opacity=1,rounded corners=3pt,inner sep=4pt] at (.154,.237) {$g_{\mathrm{Moon}}=1.6\,\mathrm{m/s^2}$};
 \draw[white,line width=1pt,dash pattern=on 5pt off 4pt,
@@ -60,7 +61,7 @@ $f_{\max}$ (Hz) & Neurons $2N$ & Step (deg) & Mean (s) & Successes\\
 \end{scope}
 \end{tikzpicture}
 
-\captionof{figure}{Can a controller keep this pole upright on the Moon with just five decisions per second?}
+\captionof{figure}{Lunar cartpole. The arrow shows positive cart position $x$, the arc shows tilt $\theta$ from upright and $g_{\mathrm{Moon}}$ is lunar gravity.}
 \label{fig:moon}
 \end{center}
 \begin{abstract}
@@ -71,19 +72,20 @@ simulated five controllers that read spike counts every $200\unit{ms}$.
 A trial passed if the tilt stayed within $\pm16^\circ$ for $60\unit{s}$.
 
 With four neurons and a $10\unit{Hz}$ target, we ran 10,000 trials
-per controller. Quantized one-sided control ($0.713\pm0.004$) and
-two-sided differential control ($0.709\pm0.004$) tied for the highest
-survival probability under our one-standard-deviation rule.
-One-sided differential control ranked last ($0.611\pm0.005$).
+per controller across 20 starts. Uncertainties are standard errors. Two-sided differential
+control led ($0.742\pm0.004$) with a $10\unit{Hz}$ peak, a proportional
+gain of $30\unit{N/rad}$ and no smoothing. Quantized one-sided control
+ranked second ($0.713\pm0.004$). One-sided differential control ranked
+last ($0.611\pm0.005$).
 
-The choice depends on the attainable firing rate. Two-sided differential
-control led with a $10\unit{Hz}$ peak. With a $10\unit{Hz}$ carrier
-and a $20\unit{Hz}$ peak, quantized one-sided control reached
-$0.744\pm0.004$ in a separate test after we increased its full-scale
-tilt from $6.0^\circ$ to $7.0^\circ$.
+In a separate test, increasing the full-scale tilt of quantized
+one-sided control from $6.0^\circ$ to $7.0^\circ$ brought it level
+with two-sided differential control within one standard error of
+the paired difference. This pooled design requires a $20\unit{Hz}$ peak.
 \end{abstract}
 \newpage
 \section{The lunar cartpole}
+\label{sec:plant}
 Every $0.20\unit{s}$ the controller selects a force and the plant advances
 by the same interval. We score each trial by whether it lasts $60\unit{s}$
 inside the permitted tilt range.
@@ -95,7 +97,7 @@ schematic. Positive position $x$, tilt $\theta$ from upright and force
 $F$ all point to the right.
 
 \begin{center}
-\captionof{table}{Lunar cartpole parameters used in all calculations.}\label{tab:plant}
+\captionof{table}{Lunar cartpole and standard trial settings.}\label{tab:plant}
 \begin{tabular}{@{}llr@{}}
 \toprule
 Quantity & Symbol & Value\\
@@ -104,38 +106,42 @@ Cart mass & $m_c$ & $10\unit{kg}$\\
 Tip mass & $m_p$ & $1.0\unit{kg}$\\
 Pivot to tip mass & $l$ & $18\unit{m}$\\
 \href{https://www.nasa.gov/aeronautics/aeronautics-stem/bga/moon/}{Model gravity (based on NASA)} & $g$ & $1.6\unit{m\,s^{-2}}$\\
-Maximum episode time & $T$ & $60\unit{s}$\\
+Standard trial duration & $T$ & $60\unit{s}$\\
 Initial angle (20 equally spaced values) & $\theta_0$ & $[-5.0^\circ,+5.0^\circ]$\\
 Tilt limit & $\theta_{\max}$ & $16^\circ\approx0.28\unit{rad}$\\
-Plant step and read window & $\tau_p,\ T_r$ & $0.20,\ 0.20\unit{s}$\\
+Plant step and read window & $h$ & $0.20\unit{s}$\\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Dots denote time derivatives and subscript zero denotes initial values.
-Use the 20 equally spaced starting angles in Table~\ref{tab:plant}.
-Draw $x_0$, $\dot x_0$ and $\dot\theta_0$ independently and uniformly
-about zero with half-widths $0.050\unit{m}$, $0.050\unit{m/s}$ and
-$0.0050\unit{rad/s}$. Cart travel and force are unrestricted.
+One dot denotes velocity, two dots acceleration. Subscript zero denotes an initial value.
+Pair each of the 20 tilts with one angular velocity $\dot\theta_0$ drawn
+uniformly within $\pm0.0050\unit{rad/s}$ and reuse these pairs across tests.
+Cart travel is unrestricted. Neither position nor cart speed affects
+the tilt dynamics, so the simulations track only tilt and angular velocity.
 
-\textbf{Success} requires $|\theta|\le16^\circ$ at all 300 updates
-through $60\unit{s}$. The first sample outside the cone ends the trial
-in failure, even on the final update.
+\textbf{Survival} requires $|\theta|\le\theta_{\max}$ at all 300 updates
+through $T$. The first sample outside the cone ends the trial in failure.
+Only the four-level controllers restrict the force. Appendix~D specifies
+its own starting states and time limits.
 
 \subsection{Equations of motion}
-With total mass $M=m_c+m_p$ and auxiliary acceleration $a$, the update uses
+\label{sec:motion}
+Let $M=m_c+m_p$ be the total mass and $a$ an auxiliary acceleration.
+The angular and cart accelerations are $\ddot\theta$ and $\ddot x$.
 \begin{equation}
  a=\frac{F+m_p l\dot\theta^2\sin\theta}{M},\qquad
  \ddot\theta=\frac{g\sin\theta-a\cos\theta}{l(1-m_p\cos^2\theta/M)},
- \qquad \ddot x=a-\frac{m_p l}{M}\ddot\theta .
+ \quad \ddot x=a-\frac{m_p l}{M}\ddot\theta\cos\theta .
  \label{eq:plant}
 \end{equation}
 The tip mass has moment of inertia $I=m_p l^2$ about the pivot.
-Let $t$ denote elapsed time, $k$ count plant steps and let $\mathbf{x}_k=(x_k,\dot x_k,\theta_k,\dot\theta_k)$
-be the state at step $k$. Explicit Euler uses the old state,
+Let $t$ be time and $k=0,1,\ldots$ the step index. At $t_k=kh$ the state
+is $\mathbf{x}_k=(x_k,\dot x_k,\theta_k,\dot\theta_k)$. Force $F_k$ acts
+over $[t_k,t_{k+1})$. Explicit Euler advances this state by one step.
 \begin{equation}
  \label{eq:euler-update}
- \mathbf{x}_{k+1}=\mathbf{x}_k+\tau_p(\dot x_k,\ddot x_k,\dot\theta_k,\ddot\theta_k).
+ \mathbf{x}_{k+1}=\mathbf{x}_k+h(\dot x_k,\ddot x_k,\dot\theta_k,\ddot\theta_k).
 \end{equation}
 
 \subsection{The cartpole for this study}
@@ -189,7 +195,7 @@ $T_0=20\unit{s}$, we choose the nearest whole meter to
  l=\frac{Mg}{m_c}\left(\frac{T_0}{2\pi}\right)^2\approx18\unit{m}.
 \end{equation}
 The same length gives a $20\unit{s}$ upright loop with the proportional
-gain in Section~3.3.
+gain in Section~\ref{sec:p-above}.
 
 \begin{center}
 \captionof{table}{Natural time scales of the lunar cartpole under zero force.}\label{tab:times}
@@ -204,8 +210,8 @@ One small hanging swing (full cycle) & $20\unit{s}$ & 100\\
 \end{center}
 Table~\ref{tab:times} converts continuous times to read windows before
 rounding. Explicit Euler increases the growing mode by
-$\omega_p\tau_p\approx6.3\%$ per step. Growth by a factor of $e$ thus
-takes $1/\ln(1+\omega_p\tau_p)\approx16$ steps, or about $3.3\unit{s}$.
+$\omega_p h\approx6.3\%$ per step. Growth by a factor of $e$ thus
+takes $1/\ln(1+\omega_p h)\approx16$ steps, or about $3.3\unit{s}$.
 
 \subsection{How much force can correct a tilt?}
 At zero angular velocity, setting $\ddot\theta=0$ in Eq.~\eqref{eq:plant}
@@ -219,14 +225,15 @@ estimate angular velocity.
 
 \newpage
 \section{Proportional--derivative control (PD)}
+\label{sec:pd}
 The proportional gain $K_P$ converts tilt into a force that moves the
 cart under the pole. The derivative gain $K_D$ multiplies the estimated
 angular velocity $\widehat{\dot\theta}_k$ to brake the return to upright.
-At each update $k$, separated by $h=T_r=0.20\unit{s}$, the controller
+At each update $k$, separated by $h=0.20\unit{s}$, the controller
 sets the force $F_k$ and holds it until the next update.
 \begin{equation}
  \label{eq:pd-law}
- F_k=K_P\theta_k+K_D\widehat{\dot\theta}_k,\qquad F(t)=F_k\quad(kh\le t<(k+1)h).
+ \boxed{F_k=K_P\theta_k+K_D\widehat{\dot\theta}_k},\qquad F(t)=F_k\quad(t_k\le t<t_{k+1}).
 \end{equation}
 Angles in the controller are in radians. This benchmark uses exact angle
 samples without spike noise. It starts with a zero rate estimate. Under
@@ -235,15 +242,16 @@ velocity exactly. Advancing that rate one step with Eq.~\eqref{eq:plant}
 and the previous force gives the current rate without a velocity sensor.
 
 \subsection{Choosing the gains}
+\label{sec:pd-tuning}
 Many gains keep the pole upright. To choose among them, we give a
 $5.0^\circ$ tilt and a $10\unit{N}$ push equal cost. This force scale only sets the cost weight. For the linearized
-Euler model with state $z=(\theta,\dot\theta)^{\mathsf T}$, we minimize the cumulative cost $J$
+Euler model with tilt state $\mathbf{s}=(\theta,\dot\theta)^{\mathsf T}$, we minimize the cumulative cost $J$
 \begin{equation}
  \label{eq:pd-objective}
  J=\sum_{k=0}^\infty\left[
  \left(\frac{\theta_k}{5.0^\circ}\right)^2+
  \left(\frac{F_k}{10\unit{N}}\right)^2\right],\qquad
- z_{k+1}=\begin{pmatrix}1&h\\h\omega_p^2&1\end{pmatrix}z_k+
+ \mathbf{s}_{k+1}=\begin{pmatrix}1&h\\h\omega_p^2&1\end{pmatrix}\mathbf{s}_k+
  \begin{pmatrix}0\\-h\kappa\end{pmatrix}F_k .
 \end{equation}
 The discrete Riccati equation gives the optimal full-state gains for
@@ -256,7 +264,7 @@ this cost with no force bound,
 We test the unrounded gains on the nonlinear plant with the rate estimator. The optimality result applies to the linear design.
 
 \begin{center}
-\input{tmp/moon_pd.tex}
+\input{\moonassets/tmp/moon_pd.tex}
 \captionof{figure}{Both panels show the same 20 trajectories, starting at
 equally spaced angles from $-5.0^\circ$ to $+5.0^\circ$. The end markers
 overlap near the origin. The heavy orange curve starts at $-2.9^\circ$.
@@ -269,8 +277,8 @@ constant for one interval. Vertical jumps occur only at updates.}
 All 20 trials entered the $\pm0.10^\circ$ band by $7.4\unit{s}$ and
 stayed there through $60\unit{s}$. Peak force magnitude was
 $11\unit{N}$. The force reverses before the highlighted pole reaches
-vertical, braking its return. The simulation and figure are generated
-by \path{docs/moon_pd.py}.
+vertical, braking its return. The script \path{moon_pd.py} generates the figure.
+All scripts for this report are in \path{docs/control_moon_cartpole-assets/}.
 
 \subsection{Alternative objectives for choosing PD gains}
 Two gain pairs can both keep the pole upright for the entire trial.
@@ -305,7 +313,7 @@ $\pm16^\circ$ through time $T$ under a specified noise model.\\
 \end{center}
 
 \paragraph{Effort and energy.}
-The gain calculation in Section~2.1 penalizes squared force together
+The gain calculation in Section~\ref{sec:pd-tuning} penalizes squared force together
 with squared tilt. A motor can exert force on a stationary cart and
 consume electrical energy while doing zero mechanical work. The
 positive-work objective counts only intervals when the force and cart
@@ -322,30 +330,31 @@ and count falls as failures.
 
 \newpage
 \section{Proportional control (P)}
-The proportional gain $K_P$ sets the force per radian of tilt.
+\label{sec:p}
+The proportional gain $K_P$ sets the force per radian of exact tilt.
 The critical gain $K_{\rm crit}$ just counters gravity near upright.
+The controller holds each command for $h=0.20\unit{s}$.
+\begin{equation}
+ \label{eq:p-law}
+ \boxed{F_k=K_P\theta_k.}
+\end{equation}
+The force at a given tilt is the same whether the pole is falling
+outward or returning to vertical. In Figure~\ref{fig:gain-cartoon},
+$\vec v$ denotes tip velocity relative to the pivot.
 
 \begin{center}
-\input{moon_gain_cartoon.tex}
+\input{\moonassets/moon_gain_cartoon.tex}
 \captionof{figure}{The darkest frames mark $10\unit{s}$ on the
 $30^\circ$ time axis. Dashed verticals mark upright. Blue arrows show
-the direction of tip velocity $\vec v$ relative to the pivot just
-after each frame. Their length highlights tilt. Inset (a) shows the
+the direction of $\vec v$ just after each frame. Arrow length highlights tilt. Inset (a) shows the
 orange trial from Figure~\ref{fig:low}(b). Inset (b) exaggerates
 growth to reach $16^\circ$ at $60\unit{s}$. Dotted curves bound the
 oscillation. The trials in Figure~\ref{fig:p}(b) stay inside the cone.}
 \label{fig:gain-cartoon}
 \end{center}
 
-At a given tilt the controller commands the same force whether the pole
-is falling outward or returning to vertical. With the $0.20\unit{s}$
-hold of Section~2, the command is
-\begin{equation}
- \label{eq:p-law}
- F_k=K_P\theta_k.
-\end{equation}
-
 \subsection{Can the pole stay upright?}
+\label{sec:p-stability}
 An exactly upright pole at rest stays upright. To see what happens after
 a small tilt, let $M=m_c+m_p$ be the total mass and $g$ the lunar
 gravitational acceleration. The coefficient $\kappa=1/(m_c l)$ converts
@@ -384,7 +393,7 @@ Figure~\ref{fig:pd}. Each trial stops at the first sample outside the
 cone or at $60\unit{s}$.
 
 \begin{center}
-\input{tmp/moon_low.tex}
+\input{\moonassets/tmp/moon_low.tex}
 \captionof{figure}{Below threshold ($K_P=5.0\unit{N/rad}<K_{\rm crit}$). Dashed lines mark
 the tilt limits at $\pm16^\circ$. The orange trajectory starts at
 $-2.9^\circ$. Dots mark updates every $0.20\unit{s}$ for the first
@@ -398,6 +407,7 @@ Panel (b) ends just after the last crossing.
 
 \newpage
 \subsection{Above the critical gain}
+\label{sec:p-above}
 To obtain one phase-plane turn in about $20\unit{s}$, we set
 the proportional gain to twice the critical gain. This makes the
 upright oscillation frequency equal to the natural frequency of a small
@@ -407,12 +417,10 @@ hanging swing,
  \boxed{K_P=2Mg\approx35\unit{N/rad}},\qquad
  \Omega=\sqrt{\frac{K_P-Mg}{m_c l}}=\omega_p.
 \end{equation}
-We use the unrounded gain in all simulations with this controller.
-The earlier gain of $16\unit{N/rad}$ would be below threshold for
-these masses, regardless of pole length.
+We use the unrounded value of $2Mg$ wherever this gain is specified.
 
 \begin{center}
-\input{tmp/moon_p.tex}
+\input{\moonassets/tmp/moon_p.tex}
 \captionof{figure}{Above threshold, with $K_P=2Mg$. Both panels show
 the same 20 trials over $60\unit{s}$. The highlighted pole starts at
 $-2.9^\circ$. Dots mark the first $2.0\unit{s}$ at $0.20\unit{s}$
@@ -425,7 +433,7 @@ In panel (b), measure the interval between successive crossings of zero
 tilt in the same direction. The orange curve crosses from left to right
 at about $6.0$, $26$ and $46\unit{s}$. Each interval corresponds to
 one turn in panel (a). In the linearized Euler model, the phase
-advance per step is $\arctan(h\Omega)$, giving the period
+advance per step is $\arctan(h\Omega)$, giving the loop period $T_{\rm loop}$.
 \begin{equation}
  \label{eq:loop-period}
  T_{\rm loop}=\frac{2\pi h}{\arctan(h\Omega)}\approx20\unit{s}.
@@ -436,7 +444,7 @@ All 20 trials succeeded, with a maximum observed tilt of $8.6^\circ$.
 The peak force was $5.3\unit{N}$. Unlike the PD controller, the P
 controller commands zero force at vertical even when the pole is moving.
 Its oscillations persist. Over the same 300 updates, the mean cumulative
-cost from Section~2.1 was about $1.2\times10^2$ for P and $4.1$ for PD.
+cost from Section~\ref{sec:pd-tuning} was about $1.2\times10^2$ for P and $4.1$ for PD.
 
 \newpage
 \subsection{Which gains pass the 60-second test?}
@@ -446,7 +454,7 @@ counts trials that remain inside the cone through the final update.
 Mean duration includes every trial, with a maximum of $60\unit{s}$.
 
 \begin{center}
-\input{tmp/moon_sweep.tex}
+\input{\moonassets/tmp/moon_sweep.tex}
 \captionof{figure}{Proportional control over $60\unit{s}$. Each dot
 summarizes 20 trials at one gain. The dashed line marks $K_{\rm crit}$.
 The orange line marks the gain used in Figure~\ref{fig:p}.}
@@ -460,7 +468,7 @@ unstable trajectories can pass a finite test.
 
 \paragraph{Why the spiral grows.}
 Let $r=\sqrt{1+h^2\Omega^2}$ be the amplitude multiplier per Euler step
-from Section~3.1. For $K_P=2Mg$, the linearized amplitude grows by
+from Section~\ref{sec:p-stability}. For $K_P=2Mg$, the linearized amplitude grows by
 \begin{equation}
  \label{eq:amplitude-growth}
  r^{300}=(1+h^2\Omega^2)^{150}\approx1.8
@@ -475,60 +483,51 @@ and counts as a failure. We use the same rule when the controller
 receives noisy spike counts.
 
 \newpage
-\section{Two-sided differential spike encoding}
+\section{Two-sided differential control}
 \label{sec:two-sided}
+Groups A and B each contain $N$ neurons, one per pair. Their firing
+rates change in opposite directions. Let $C_{A,k}$ and $C_{B,k}$ be
+the group spike counts in window $k$. Let $E=10^\circ$ be the full-scale tilt and $D_{\max}$
+the expected count difference per pair at $+E$ with all neurons ready.
+The decoded angle signal $y_k$ sets the force for the \emph{next} window.
+\begin{equation}
+ \label{eq:differential-decoder}
+ \boxed{y_k=\frac{E(C_{A,k}-C_{B,k})}{N D_{\max}},\qquad
+ F_{k+1}=K_P y_k,\quad K_P=30\unit{N/rad}.}
+\end{equation}
+In Sections~4--8, $N_{\rm tot}$ counts all neurons.
+Here $N_{\rm tot}=2N$ and $F_0=0$. We apply no smoothing.
+Force calculations use radians.
+Plots show $y_k$ in degrees as $\hat\theta$. When discussing a single
+window we omit the index $k$.
+
+\subsection{Two groups with opposite changes in firing rate}
+Let $\Delta=1.0\unit{ms}$ be the spike bin width. For a ready neuron,
+$p$ is its spike probability per bin and $R(p)$ its stationary rate.
+At upright, probability $p_0$ gives resting rate $f_0=1.0\unit{Hz}$.
+The signed shift $\lambda(\theta)$ in log probability sets the rates
+$f_A$ and $f_B$ in the two groups. In a fresh window all neurons
+are ready to spike at the start.
 \begin{center}
-\input{tmp/moon_timeline.tex}
-\captionof{figure}{The carts show the true tilt $\theta$. Teal and orange
-show rates and spikes in groups A and B. The rate $R(p)$ uses firing
-probability $p$ per eligible $\Delta=1.0\unit{ms}$ bin. The signed input
-$u(\theta)$ shifts the idle log probability $\ln p_0$ in opposite
-directions (Section~4.2). Blue dots show the tilt decoded every $200\unit{ms}$.}
+\input{\moonassets/tmp/moon_timeline.tex}
+\captionof{figure}{Two-sided differential control with four neurons.
+(a) Prescribed tilt $\theta$. (b) Firing rates and spikes at a peak
+rate of $20\unit{Hz}$. (c) The decoded signal every $200\unit{ms}$.
+We hold $+10^\circ$ for $5.0\unit{s}$, ramp to $-10^\circ$ over
+$10\unit{s}$ and hold for $5.0\unit{s}$ in all five illustrations.}
 \label{fig:channel}
 \end{center}
 
-\subsection{Assumptions about the transmission channel}
-\begin{itemize}
-\setlength{\itemsep}{2pt}
-\item Firing rates track the exact tilt $\theta$ immediately.
-Spikes are stochastic. The decoder reads the counts at the end of each
-$h=0.20\unit{s}$ window.
-\item Let $N$ count neuron pairs. Each pair contains one neuron in group A
-and one in group B. We use $N=1,2,4$ pairs, corresponding to
-$2N=2,4,8$ neurons in total. Every neuron fires at a resting rate
-$f_0=1.0\unit{Hz}$ when the pole is upright. A single signal drives
-both groups simultaneously. Positive tilt increases
-group A's rate and decreases group B's rate. Negative tilt reverses
-their roles. All neurons in a group receive the same input.
-\item Each ready neuron makes an independent Bernoulli draw every
-$\Delta=1.0\unit{ms}$. A spike blocks the next three bins, giving a
-minimum spacing of $4.0\unit{ms}$. All neurons start ready and retain
-their refractory state across windows during control.
-\item The maximum rate $f_{\max}$ is the faster group's stationary
-rate per neuron, reached at $10^\circ$ tilt and held up to $16^\circ$.
-We test $5.0$, $10$ and $20\unit{Hz}$. Figure~\ref{fig:channel} uses
-$20\unit{Hz}$.
-\item The decoder observes the total counts $C_A$ and $C_B$ in each
-window. The transmitted tilt $\hat\theta$ is the angular control
-signal $y$ shown in degrees in Figure~\ref{fig:channel}. The controller
-uses radians without smoothing. Individual values can exceed $10^\circ$.
-Only the true tilt determines whether the pole leaves the cone.
-\end{itemize}
-
-At $7.5\unit{s}$ the pole is at $+5.0^\circ$ and the target
-signal is $+4.0^\circ$. Group A fires at $8.1\unit{Hz}$ per neuron
-and group B at $0.12\unit{Hz}$. In Figures~\ref{fig:channel} and
-\ref{fig:one-channel} we prescribe $+10^\circ$ for $5.0\unit{s}$,
-ramp linearly to $-10^\circ$ over $10\unit{s}$ and hold it for
-$5.0\unit{s}$. The groups exchange roles at $10\unit{s}$.
-
+Positive tilt raises the rate in A and lowers it in B. Negative tilt
+exchanges their roles. At $7.5\unit{s}$, a tilt of $+5.0^\circ$ gives
+$8.1\unit{Hz}$ per neuron in A and $0.12\unit{Hz}$ in B.
 \newpage
-\subsection{From true tilt to a force command}
-We aim to keep the pole inside the $16^\circ$ cone for $60\unit{s}$.
-Let $E=10^\circ$ be the tilt at which the encoder reaches full scale.
-Define $z$ as the fraction of that tilt, capped at one, and $q$ as the
-fraction of the maximum expected spike count difference. Let $\operatorname{sgn}(\theta)$
-be the sign of the tilt, zero at upright. The target signal $y_*$ is
+\subsection{From true tilt to spike probabilities}
+\label{sec:spike-map}
+Let $z$ be the magnitude of tilt relative to $E$, capped at one.
+The fraction $q$ of the maximum expected count difference determines
+the target angle signal $y_*$. Write $\operatorname{sgn}(\theta)$
+for the sign of tilt, zero at upright.
 \begin{equation}
  \label{eq:differential-map}
  \boxed{z=\min\left(\frac{|\theta|}{E},1\right),\qquad
@@ -549,52 +548,50 @@ Count fraction $q$ & 0 & 0.22 & 0.50 & 0.86 & 1.0 & 1.0\\
 \end{center}
 
 \paragraph{Firing probabilities.}
-With firing probability $p$ per eligible bin, the mean time between
-spikes is $(1/p+3)\Delta$. For a stationary rate $f$, the required
-probability $p(f)$, its idle value $p_0$ and maximum $p_{\max}$ are
+Each ready neuron makes an independent Bernoulli draw per bin.
+A spike blocks the next three bins, giving $4.0\unit{ms}$ minimum
+spacing. The mean time between spikes is $(1/p+3)\Delta$.
+For rate $f$, let $p(f)$ be the required probability. The faster
+group reaches peak rate $f_{\max}$ at full scale, with probability
+$p_{\max}$. We test peaks of $5.0$, $10$ and $20\unit{Hz}$.
 \begin{equation}
  \label{eq:firing-probability}
- p(f)=\frac{f\Delta}{1-3f\Delta},\qquad
+ R(p)=\frac{p}{(1+3p)\Delta},\quad p(f)=\frac{f\Delta}{1-3f\Delta},\quad
  p_0=p(f_0),\qquad p_{\max}=p(f_{\max}).
 \end{equation}
-Let $b=\ln(p_{\max}/p_0)$ be the angle encoding gain. A single signed
-input $u$ between $-b$ and $b$ shifts the two log probabilities by
-equal amounts in opposite directions. The resulting firing probabilities are
+Let $b=\ln(p_{\max}/p_0)$ be the angle encoding gain.
+A shift $\lambda$ between $-b$ and $b$ sets the eligible-bin
+probabilities $p_A$ and $p_B$ of neurons in A and B.
 \begin{equation}
  \label{eq:differential-drive}
- \boxed{p_A=p_0 e^u,\qquad p_B=p_0 e^{-u}.}
+ \boxed{p_A=p_0 e^\lambda,\qquad p_B=p_0 e^{-\lambda}.}
 \end{equation}
 
 \paragraph{Calibration for a finite window.}
-Let $m(p)$ be the expected count of a neuron that starts ready. Let
-$r_j$ be its probability of spiking in bin $j$, with $r_j=0$ before
-the window. At most one of the previous three bins can contain a spike.
-Thus
+Let $m(p)$ be the expected count from one initially ready neuron at
+constant $p$. Index the $B=h/\Delta=200$ bins by $j=0,\ldots,B-1$.
+Let $\pi_j$ be the probability of a spike in bin $j$, with $\pi_j=0$
+for $j<0$. At most one of the preceding three bins can contain a spike.
 \begin{equation}
  \label{eq:mean-count}
- r_j=p(1-r_{j-1}-r_{j-2}-r_{j-3}),\qquad
- m(p)=\sum_{j=1}^{h/\Delta} r_j .
+ \pi_j=p(1-\pi_{j-1}-\pi_{j-2}-\pi_{j-3}),\qquad
+ m(p)=\sum_{j=0}^{B-1}\pi_j .
 \end{equation}
-Define the expected count difference per pair as
-$D(u)=m(p_0 e^u)-m(p_0 e^{-u})$. Its maximum is $D(b)$.
-For each peak rate, we tabulate this increasing function once.
-Each spike bin uses the current tilt to select the input
-$u=D^{-1}(\operatorname{sgn}(\theta)\,qD(b))$.
-
-\paragraph{Decoding and bias.}
-Let $F$ be the force held for the next plant update. With $E$ in radians,
-the decoder and actuator use
+The expected difference per pair is
+$D(\lambda)=m(p_0 e^\lambda)-m(p_0 e^{-\lambda})$, with $D_{\max}=D(b)$.
+We tabulate this increasing function and invert it in each bin.
 \begin{equation}
- \label{eq:differential-decoder}
- \boxed{y=\frac{E}{N D(b)}(C_A-C_B),\qquad
- F=K_P y.}
+ \label{eq:differential-shift}
+ \lambda(\theta)=D^{-1}\!\left(\operatorname{sgn}(\theta)\,qD_{\max}\right).
 \end{equation}
-For a fresh window at fixed tilt, $\mathbb{E}[y]=y_*$. We leave $y$ unclipped to
-preserve that mean. The difference $y_*-\theta$ is intentional.
-Residual refractoriness between windows can shift the mean slightly.
-
+For a fresh window at fixed tilt, the mean of $y$ is $y_*$. The
+difference $y_*-\theta$ is intentional. We keep $y$ unclipped, so
+individual readings can exceed $E$. Only the true tilt determines
+survival. Refractory state carried between windows can shift the mean
+slightly.
 \newpage
 \subsection{How noisy is the control signal?}
+\label{sec:spike-precision}
 We hold the angle fixed and start every neuron ready. For the exact
 distribution, we track each neuron's count and remaining refractory
 bins, convolve the independent count distributions within each group,
@@ -605,7 +602,7 @@ is the sample SD divided by $\sqrt{1{,}000}$.
 \begin{center}
 \captionof{table}{Control signal $y$ in degrees. Bias is the exact mean minus the true tilt. Each row uses 1,000
 independent $200\unit{ms}$ windows with a $4.0\unit{ms}$ refractory
-period. Each SD already accounts for the total neuron count $2N$.}
+period. Each SD already accounts for the total neuron count $N_{\rm tot}$.}
 \label{tab:reco}
 \signaldistribution{moon}
 \end{center}
@@ -616,53 +613,51 @@ changing the mean. Shared fluctuations could reduce this benefit.
 
 \newpage
 \subsection{Trajectories over 60 seconds}
-We use the same proportional gain $K_P=2Mg\approx35\unit{N/rad}$ and initial state
-as the orange trajectory in Figure~\ref{fig:p}. The pole starts at
-$-2.9^\circ$ with angular velocity $-0.23\unit{deg/s}$. All other plant
-parameters are unchanged. The rates track the moving pole. The first
-force is zero and each complete $200\unit{ms}$ count sets the force
-for the next interval.
+We test $N=1,2,4$ pairs. We use $K_P=30\unit{N/rad}$ without smoothing in all nine panels.
+Section~\ref{sec:gain-validation} validates this gain for four neurons
+at $10\unit{Hz}$. We keep it fixed for the other eight configurations.
+The pole starts at $-2.9^\circ$ with angular velocity $-0.23\unit{deg/s}$,
+as in Figure~\ref{fig:p}. The first force is zero. Each complete
+$200\unit{ms}$ count sets the force for the next interval.
 
 \begin{center}
-\input{tmp/moon_noise.tex}
+\input{\moonassets/tmp/moon_noise.tex}
 \captionof{figure}{Two-sided differential encoding with a windowed decoder.
 Each panel counts how many of 1,000 trials stayed within the dashed
 $\pm16^\circ$ limits for $60\unit{s}$. Rows give the peak rate per
 neuron and columns give the total
-neuron count $2N$. Dots show the first ten trials at $0.20\unit{s}$
+neuron count $N_{\rm tot}$. Dots show the first ten trials at $0.20\unit{s}$
 intervals. Orange highlights the first trial.}
 \label{fig:noise}
 \end{center}
 
-At $5.0\unit{Hz}$, a single excess spike gives a signal step of
-$10^\circ$ for two neurons and $2.6^\circ$ for eight. The
-smaller force increments make large excursions less frequent.
+Near upright the mean signal has slope $0.60$, so its effective gain
+is $0.60K_P=18\unit{N/rad}$, just $2.3\%$ above $K_{\rm crit}$.
+At $10\unit{Hz}$ with four neurons, one excess spike changes the force
+by $1.3\unit{N}$, down from $1.6\unit{N}$ at $K_P=2Mg$.
 \newpage
 \subsection{Immediate rate modulation and 200 ms readout}
 \label{sec:readout}
-The pole moves while spikes accumulate.
-All encoders in this study respond to the current tilt in every $1.0\unit{ms}$ bin. The controller
-receives one count per group every $200\unit{ms}$.
+The pole moves while spikes accumulate. All five spike encoders respond
+to the current tilt in every $1.0\unit{ms}$ bin. The receiver reads the
+counts only after each full $200\unit{ms}$ window.
 
-Let $t_k=kh$ be the start of window $k$ and let $j$ index its bins
-starting at zero. Within the explicit Euler step of Section~1.2, the
-angle used for modulation is
+Let $\theta_{k,j}$ denote the tilt in bin $j$ of window $k$.
+All neurons start ready and retain their refractory state between windows.
+Within the explicit Euler step of Section~\ref{sec:motion}, the angle
+used for modulation is
 \begin{equation}
  \label{eq:within-window-tilt}
-  \theta(t_k+j\Delta)=\theta_k+j\Delta\,\dot\theta_k,
+  \theta_{k,j}=\theta(t_k+j\Delta)=\theta_k+j\Delta\,\dot\theta_k,
   \qquad 0\le j<h/\Delta .
 \end{equation}
 The plant supplies this angle to the encoder. The controller sees
-only the counts. If the pole crosses vertical during a window, the
-two groups exchange roles immediately.
+only the counts. In two-sided differential control, crossing vertical
+exchanges the two groups' roles immediately.
 
-Let $y_k$ be the signal decoded from spikes in $[t_k,t_{k+1})$.
-The force $F_k$ stays constant throughout that interval. At its end
-the controller applies the new command immediately,
-\begin{equation}
- \label{eq:windowed-control}
-  F_0=0,\qquad F_{k+1}=K_P y_k .
-\end{equation}
+The three controllers in Sections~4--6 start at $F_0=0$.
+The four-level controllers in Sections~7 and~8 start with a random
+push. In every case, the spikes from $[t_k,t_{k+1})$ set $F_{k+1}$.
 For example, the first count is available at $0.20\unit{s}$ and
 sets the force from $0.20$ to $0.40\unit{s}$. At readout, spikes
 range in age from about zero to $200\unit{ms}$. For slow changes
@@ -671,89 +666,67 @@ $100\unit{ms}$ before readout.
 
 \begin{center}
 \captionof{table}{Each row uses 1,000 trials with windowed readout.
-The step is the change in $y$ per excess spike. We count successes at
-$60\unit{s}$. The capped mean can round to $60\unit{s}$ even if some trials end early.}
+The step is the change in $y$ per excess spike. We count survivors at
+$60\unit{s}$. Mean duration can round to $60\unit{s}$ even if some trials end early.}
 \label{tab:spikes}
 \readoutcounts{moon}
 \end{center}
-At $20\unit{Hz}$ with eight neurons, 991 of 1,000 trials succeeded.
-These results apply to one initial state. \ref{app:two-sided} explains
-how we tuned the two-sided differential encoder for survival.
-The simulations and plots are in \path{docs/moon_population.py} and
-\path{docs/moon_spikes.py}.
+With four neurons at $10\unit{Hz}$, 717 of 1,000 trials succeeded.
+With eight neurons at $20\unit{Hz}$, 996 succeeded.
+These trials use one initial state. Section~\ref{sec:five-methods}
+compares all five controllers over 20 starts.
+The simulations and plots are in \path{moon_population.py} and
+\path{moon_spikes.py}.
 \newpage
-\input{moon_one_sided.tex}
+\input{\moonassets/moon_one_sided.tex}
 \newpage
 \setlength{\topsep}{3pt}
-\section{Encoding tilt around a carrier frequency}
+\section{Carrier control}
 \label{sec:carrier}
-\input{tmp/carrier_tables.tex}
+\input{\moonassets/tmp/carrier_tables.tex}
+All $N_{\rm tot}$ neurons share one firing rate. Let $f_c$ be the
+upright rate (carrier frequency), $A$ the maximum change from
+that rate ($0<A\le f_c$) and $E$ the full-scale tilt. For total count $C_k$
+in window $k$, subtract the expected upright count $C_{\rm ref}$.
+The decoded signal $y_k$ sets the next force.
+\begin{equation}
+ \label{eq:carrier-decoder}
+ C_{\rm ref}=N_{\rm tot}h f_c,\quad
+ \boxed{y_k=\frac{E(C_k-C_{\rm ref})}{N_{\rm tot}h A},\qquad
+ F_{k+1}=K_P y_k,\quad K_P=2Mg.}
+\end{equation}
+We start at $F_0=0$. All selected designs use $A=f_c$, giving
+$y_k=E(C_k/C_{\rm ref}-1)$. A silent window gives $y_k=-E$.
+
+\subsection{One rate for the whole population}
+Let $z$ be the tilt magnitude relative to $E$, capped at one.
+The central slope $\alpha$ and exponent $n$ set the signed modulation
+fraction $q_c$ and hence the rate $f(\theta)$ per neuron.
+\begin{equation}
+ \label{eq:carrier-map}
+ z=\min(|\theta|/E,1),\quad
+ q_c=\operatorname{sgn}(\theta)[\alpha z+(1-\alpha)z^n],\quad
+ f(\theta)=f_c+Aq_c .
+\end{equation}
 \begin{center}
-\input{tmp/carrier_raster.tex}
-\captionof{figure}{Carrier encoding with four neurons. (a) The tilt
-follows Figure~\ref{fig:one-channel}. (b) All four neurons share the
-same rate (teal). The normalized tilt magnitude $z$ sets the signed
-modulation $q_c$. (c) Each blue dot shows the tilt decoded from the
-total spike count $C$ in the preceding $200\unit{ms}$.
-The dashed line marks zero.}
+\input{\moonassets/tmp/carrier_raster.tex}
+\captionof{figure}{Carrier control with four neurons at $f_c=10\unit{Hz}$.
+(a) Prescribed tilt. (b) Shared rate and independent spikes.
+(c) Decoded signal every $200\unit{ms}$. The upright count is eight.
+One extra spike raises the signal by $0.88^\circ$.}
 \label{fig:carrier-raster}
 \end{center}
 
-\subsection{Assumptions and readout}
-The \emph{carrier frequency} $f_c$ is each neuron's firing rate at
-upright. A right lean raises the rate and a left lean lowers it.
-The rate spans zero to $2f_c$ with no added idle rate.
-We test $f_c=5.0$, $10$ and $20\unit{Hz}$ with 2, 4 and 8 neurons.
-
-As in Section~\ref{sec:two-sided}, neurons spike independently in
-$1.0\unit{ms}$ bins with $4.0\unit{ms}$ minimum spike spacing.
-Their rates follow the tilt in every bin using Eq.~\eqref{eq:firing-probability}.
-Refractoriness carries over between windows. The controller updates
-the force every $h=0.20\unit{s}$ as in Section~\ref{sec:readout}.
-
-\paragraph{Reading the pooled count.}
-With $2N$ neurons the expected count at upright is $C_0=2Nh f_c$.
-In Figure~\ref{fig:carrier-raster}, the $10\unit{Hz}$ carrier gives
-$C_0=8$. The decoder in panel (c) interprets counts above eight as
-right tilt. Each additional spike increases the decoded tilt by
-$0.88^\circ$. At $-7.0^\circ$ and below,
-all four neurons fall silent and the decoded tilt stays at
-$-7.0^\circ$ for each complete silent window. Drift in the carrier
-rate would bias the readout.
-
-\paragraph{What matters for control.}
-With a $10\unit{Hz}$ carrier and windowed readout, a linear
-mapping across the entire cone succeeded in $37\%$ of trials.
-Using the full rate range by $7.0^\circ$ raised this to $57\%$.
-Changing the curve to a cubic with the same endpoints raised it to
-$64\%$. These rates average over all starts and neuron counts
-in Table~\ref{tab:carrier-scores}.
-
+We test 2, 4 and 8 neurons at $f_c=5.0$, $10$ and $20\unit{Hz}$.
+The firing rate spans zero to $2f_c$. Each neuron follows the
+$1.0\unit{ms}$ bin and $4.0\unit{ms}$ spacing rules of Section~\ref{sec:two-sided}.
 \newpage
 \subsection{Which mapping maximizes 60-second survival?}
 \label{sec:carrier-mapping}
-Let $E$ be the magnitude of tilt at full modulation and $A$ the
-largest rate change per neuron, with $0<A\le f_c$. Let $z$ denote the tilt magnitude
-relative to $E$, capped at one. We vary the slope $\alpha$ at zero
-and the exponent $n$ of the nonlinear term. The signed rate change
-is a fraction $q_c$ of $A$,
-\begin{equation}
- \label{eq:carrier-map}
- z=\min(|\theta|/E,1),\qquad
- q_c=\operatorname{sgn}(\theta)\big[\alpha z+(1-\alpha)z^n\big],
- \quad \boxed{f(\theta)=f_c+Aq_c.}
-\end{equation}
-For a total count $C$, the decoded signal $y$ and the proportional
-force $F$ are
-\begin{equation}
- \label{eq:carrier-decoder}
- \boxed{y=E\frac{C-C_0}{2NhA},\qquad F=K_P y},\qquad K_P=2Mg.
-\end{equation}
-At full modulation $A=f_c$, so $f(\theta)=f_c(1+q_c)$ and
-$y=E(C/C_0-1)$. A silent window
-gives $y=-E$. Use $E$ in radians for force. The target is $E q_c$.
-Neither $y$ nor $F$ is clipped. The encoder saturates before the
-physical limit, so a large tilt cannot be reconstructed uniquely.
+For each carrier, we vary $E$, $\alpha$, $n$ and the rate excursion
+$0<A\le f_c$ in Eq.~\eqref{eq:carrier-map}. The target signal is $E q_c$.
+We leave the decoded signal and force unclipped. Once the rate
+saturates, different tilts give the same expected count.
 
 \begin{center}
 \captionof{table}{Best tested mapping for each carrier. Frequencies are
@@ -768,7 +741,7 @@ $f_c$ (Hz) & Minimum (Hz) & Maximum (Hz) & $E$ (deg) & $\alpha$ & $n$\\
 \end{tabular*}
 
 \medskip
-\input{tmp/carrier_rates.tex}
+\input{\moonassets/tmp/carrier_rates.tex}
 \captionof{figure}{Rate versus tilt. Solid curves use
 Table~\ref{tab:carrier-map}. Dashed lines use the same peak rates
 and reach full modulation at $16^\circ$ with a linear response.
@@ -780,6 +753,15 @@ The vertical scale differs between panels.}
 For a $+5.0^\circ$ lean, $z=5/7$ and $q_c\approx0.54$.
 Each neuron fires at about $15\unit{Hz}$. For $-5.0^\circ$, the
 rate is $4.6\unit{Hz}$. The target signals are $\pm3.8^\circ$.
+
+\paragraph{Effect of the mapping.}
+With a $10\unit{Hz}$ carrier and windowed readout, a linear
+mapping across the entire cone succeeded in $37\%$ of trials.
+Using the full rate range by $7.0^\circ$ raised this to $57\%$.
+Changing the curve to a cubic with the same endpoints raised it to
+$64\%$. These rates average over all starts and neuron counts
+in Table~\ref{tab:carrier-scores}.
+
 
 \paragraph{Selection rule.}
 A success requires $|\theta|\le16^\circ$ at every update through
@@ -803,7 +785,7 @@ refer to positive tilt. Bias includes the deliberate change from
 true angle to target signal.
 
 \begin{center}
-\captionof{table}{Decoded signal in degrees for a pool of $2N$ neurons.
+\captionof{table}{Decoded signal in degrees for a pool of $N_{\rm tot}$ neurons.
 Each simulation uses 1,000 independent $200\unit{ms}$ windows with a
 $4.0\unit{ms}$ refractory period. SEM is the sample SD divided by
 $\sqrt{1{,}000}$.}
@@ -815,7 +797,7 @@ $\sqrt{1{,}000}$.}
 \multicolumn{3}{c}{Input} & \multicolumn{4}{c}{Exact (deg)} &
 \multicolumn{2}{c}{Simulated, positive tilt (deg)}\\
 \cmidrule(lr){1-3}\cmidrule(lr){4-7}\cmidrule(l){8-9}
-$f_c$ (Hz) & $2N$ & $|\theta|$ (deg) & Mean & Bias & $\mathrm{SD}_+$ & $\mathrm{SD}_-$ & Mean $\pm$ SEM & SD\\
+$f_c$ (Hz) & Neurons & $|\theta|$ (deg) & Mean & Bias & $\mathrm{SD}_+$ & $\mathrm{SD}_-$ & Mean $\pm$ SEM & SD\\
 \midrule
 \carrierstats
 \bottomrule
@@ -823,7 +805,7 @@ $f_c$ (Hz) & $2N$ & $|\theta|$ (deg) & Mean & Bias & $\mathrm{SD}_+$ & $\mathrm{
 \end{center}
 
 We start each neuron ready and use the count distribution from
-Section~4.3. At full negative modulation the neurons are silent,
+Section~\ref{sec:spike-precision}. At full negative modulation the neurons are silent,
 so the count and its SD both vanish.
 The ready start gives a slightly larger expected count than the
 steady-state calibration, by less than $0.020^\circ$ in signal units
@@ -838,8 +820,8 @@ Each trial uses $200\unit{ms}$ windows. The true angle determines
 when the trial ends.
 
 \begin{center}
-\input{tmp/carrier_grid.tex}
-\captionof{figure}{Carrier encoding with a windowed decoder. Each panel counts how many
+\input{\moonassets/tmp/carrier_grid.tex}
+\captionof{figure}{Carrier control with a windowed decoder. Each panel counts how many
 of 1,000 trials stayed within $\pm16^\circ$ for $60\unit{s}$. Rows specify
 the carrier frequency and columns the total number of neurons. Dots
 show the first ten trials at $0.20\unit{s}$ intervals. Orange
@@ -877,7 +859,7 @@ the reflected start.}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
 \toprule
-$f_c$ (Hz)&$2N$&Step (deg)&Mean (s)&Pass&Reflected passes\\
+$f_c$ (Hz)&Neurons&Step (deg)&Mean (s)&Survivors&Reflected survivors\\
 \midrule
 \carrierexamples
 \bottomrule
@@ -910,7 +892,7 @@ Each case has 1,000 trials. Pass counts require the full $60\unit{s}$.}
 \label{tab:carrier-trials}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
 \toprule
-$f_c$ (Hz)&Neurons $2N$&Mean (s)&Pass\\
+$f_c$ (Hz)&Neurons&Mean (s)&Survivors\\
 \midrule
 \carriertrials
 \bottomrule
@@ -923,17 +905,17 @@ per neuron. The $10\unit{Hz}$ carrier peaks at $20\unit{Hz}$ and
 gives $84\%$ success under the same conditions.
 In Section~4 the listed rates are peaks, so equal numerical labels
 do not imply equal firing budgets. Run \texttt{python3 moon\_carrier.py}
-in \path{docs} to repeat the search.
-\input{moon_quantized.tex}
-\input{moon_bits.tex}
-\input{moon_compare.tex}
+in the assets directory to repeat the search.
+\input{\moonassets/moon_quantized.tex}
+\input{\moonassets/moon_bits.tex}
+\input{\moonassets/moon_compare.tex}
 \clearpage
 \appendix
 \renewcommand{\thesection}{Appendix~\Alph{section}}
 \renewcommand{\thesubsection}{\Alph{section}.\arabic{subsection}}
 \section{Tuning the two-sided differential encoder}
 \label{app:two-sided}
-\input{moon_encoding_results.tex}
+\input{\moonassets/moon_encoding_results.tex}
 We tune the two-sided differential encoder from
 Section~\ref{sec:two-sided}. Every candidate raises the firing probability
 in one group and lowers it in the other according to
@@ -941,6 +923,8 @@ Eq.~\eqref{eq:differential-drive}. We vary how tilt sets the size of
 these changes. Success means staying within $\pm16^\circ$ for
 $60\unit{s}$. We test 2, 4 and 8 neurons at each peak rate, holding
 the plant, $K_P=2Mg\approx35\unit{N/rad}$ and the $0.20\unit{s}$ window fixed.
+Section~\ref{sec:two-sided} uses the resulting curve with the lower gain
+validated in Section~\ref{sec:gain-validation}.
 
 \subsection{How the shape of the signal affects the pole}
 The tuned curve changes the strength of the feedback even though
@@ -971,7 +955,7 @@ now changes the force by a factor of $10/16$.
 \paragraph{One input for both groups.}
 The three peak rates give $b=1.6$, $2.3$ and $3.1$, respectively.
 For example, with a peak rate of $20\unit{Hz}$ and a tilt of
-$+5.0^\circ$, the encoder sets $q=0.40$ and looks up $u=2.1$.
+$+5.0^\circ$, the encoder sets $q=0.40$ and looks up $\lambda=2.1$.
 Every neuron in A receives the same positive shift and every neuron
 in B receives its negative. A tilt of $-5.0^\circ$ simply reverses the signs.
 
@@ -1057,12 +1041,12 @@ channels, sampled every fifth update.}
 
 \begin{center}
 \renewcommand{\arraystretch}{0.94}
-\captionof{table}{Successes in 1,000 fresh trials per case at $60\unit{s}$. The spike draws differ from those in Table~\ref{tab:spikes}.}
+\captionof{table}{Successes in 1,000 fresh trials per case at $60\unit{s}$. This search uses $K_P=2Mg$. Table~\ref{tab:spikes} uses $30\unit{N/rad}$ and different spike draws.}
 \label{tab:codesdetail}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
 \toprule
-Hz & Neurons $2N$ & Linear & Nonlinear\\
+Hz & Neurons & Linear & Nonlinear\\
 \midrule
 \hardwareexamples
 \bottomrule
@@ -1074,11 +1058,12 @@ With windowed readout, the nonlinear encoder raised success from
 $45\%$ to $64\%$ for the highlighted start. Across all 20 starts in
 Figure~\ref{fig:p} (50 trials each per case), success rose from
 $46\%$ to $63\%$.
-Repeat the search in \path{docs} with \texttt{python3 moon\_encoding.py}.
+Repeat the search in the assets directory with \texttt{python3 moon\_encoding.py}.
 \clearpage
 \normalsize
-\input{moon_quantized_sweep.tex}
-\input{moon_correlation.tex}
-\input{moon_exact.tex}
-\input{moon_smoothing.tex}
+\input{\moonassets/moon_quantized_sweep.tex}
+\input{\moonassets/moon_correlation.tex}
+\input{\moonassets/moon_exact.tex}
+\input{\moonassets/moon_smoothing.tex}
+\input{\moonassets/moon_robbins.tex}
 \end{document}

@@ -1,7 +1,7 @@
 \clearpage
-\section{Windowed quantized P control with exact tilt}
+\section{Quantized proportional control with exact tilt}
 \label{app:exact}
-\input{tmp/exact_scores.tex}
+\input{\moonassets/tmp/exact_scores.tex}
 We compare how long three mappings from exact tilt to four force levels
 keep the pole upright. Each midpoint tilt sample sets the force after
 a $100\unit{ms}$ delay. The cart holds that force for $200\unit{ms}$.
@@ -12,16 +12,10 @@ $\theta_k$, the angular velocity is $\dot\theta_k$ and the force is
 $F_k$. We interpolate the midpoint tilt $\theta^{\rm mid}_k$ using
 Eq.~\eqref{eq:euler-update}. Only this tilt reaches the controller.
 
-\paragraph{What does $\alpha$ control?}
-In the force request $u$ of Eq.~\eqref{eq:bit-target}, $\alpha$ is
-the weight of the linear term. Near upright, $u(\theta)\approx
-\alpha K_P\theta$ with $K_P=2Mg$. Thus mapping A ($\alpha=0.75$)
-requests a stronger response to small tilts than B ($0.50$) or C
-($0.40$). Each mapping also specifies the smaller force magnitude
-$G$, angle scale $E$ and exponent $n$ (Table~\ref{tab:exact-scores}).
-
-We add the stored error $r_k$, initially zero. The quantizer $Q$
-selects the nearest force from $\{-2G,-G,+G,+2G\}$.
+Let $u_k$ be the midpoint request from the tilt map $u$ in
+Eq.~\eqref{eq:bit-target} and $r_k$ the stored error, initially zero.
+With smaller force magnitude $G$, each trial starts with $F_0=\pm G$.
+The quantizer $Q$ selects the nearest force from $\{-2G,-G,+G,+2G\}$.
 \begin{equation}
 \label{eq:exact-quantized}
 \begin{aligned}
@@ -34,8 +28,15 @@ selects the nearest force from $\{-2G,-G,+G,+2G\}$.
 The force $F_k$ stays in effect until the window ends. At a tie
 between magnitudes we choose the larger one. No trial required
 a sign decision at exactly zero.
+
+\paragraph{Sensitivity to small tilts.}
+The linear weight $\alpha$ sets the slope near upright,
+$u(\theta)\approx\alpha K_P\theta$ with $K_P=2Mg$. Mapping A
+($\alpha=0.75$) requests a stronger response than B ($0.50$) or C
+($0.40$). Each mapping also specifies $G$, the full-scale tilt $E$
+and exponent $n$ (Table~\ref{tab:exact-scores}).
 \begin{center}
-\input{tmp/exact_map.tex}
+\input{\moonassets/tmp/exact_map.tex}
 \captionof{figure}{Mapping A ($\alpha=0.75$). (a) Stored rounding error
 shifts the switching angles. (b) The sample at $100\unit{ms}$ sets
 $F_1$ from $200$ to $400\unit{ms}$.}
@@ -55,7 +56,7 @@ $F_0=\pm G$. Each panel ends at the median exit time (the average
 of the 50th and 51st exits), rounded to the nearest $10\unit{s}$.
 
 \begin{center}
-\input{tmp/exact_paths.tex}
+\input{\moonassets/tmp/exact_paths.tex}
 \captionof{figure}{Windowed control with a $100\unit{ms}$ delay.
 Panels (a)--(c) show the same 40 representative trials on different
 time scales in seconds. Dots mark first exits beyond $\pm16^\circ$.
@@ -83,4 +84,4 @@ Limit (s) & Exits & Survivors & Survival probability\\
 
 The median exit time was $93\unit{s}$ longer for B and
 $89\unit{s}$ longer for C than for A, using unrounded times.
-Run \texttt{python3 moon\_exact.py} in \path{docs} to repeat the test.
+Run \texttt{python3 moon\_exact.py} in the assets directory to repeat the test.

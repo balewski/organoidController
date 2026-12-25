@@ -9,7 +9,7 @@ from statistics import mean
 import sys
 
 import moon_quantized as trials
-from moon_population import (Encoder, GRID, LIMIT, OUT, P0, PAIRS, RATES,
+from moon_population import (Encoder, GRID, KP, LIMIT, OUT, P0, PAIRS, RATES,
                              TRIALS, TUNED, mean_count, probability, study)
 from moon_spikes import grid, tables, timeline, sig
 
@@ -109,7 +109,7 @@ def validate(pool):
 def render():
     def encoder(peak):
         return OneSided(peak,*SELECTED)
-    rows = study(encoder,OUT/'one_sided_population.json')
+    rows = study(encoder,OUT/'one_sided_population.json',gain=KP)
     timeline(encoder(20),'one_sided_timeline.tex',one_sided=True)
     tables(rows,'one_sided')
     grid(rows,'one_sided_noise.tex')
