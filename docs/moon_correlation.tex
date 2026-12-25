@@ -1,0 +1,197 @@
+\clearpage
+\section{Correlated firing probabilities in two-sided encoding}
+\label{app:correlation}
+\input{tmp/corr_tables.tex}
+The two-sided differential encoder in Section~\ref{sec:two-sided}
+assigns a firing probability to each neuron from the current tilt.
+Here we let those probabilities fluctuate together for one
+$200\unit{ms}$ counting window. How do the size and correlation of
+the fluctuations affect survival inside $\pm16^\circ$ for $60\unit{s}$?
+
+\subsection{One probability multiplier per neuron and window}
+Groups A and B each contain two neurons. The nominal rates are
+$1.0\unit{Hz}$ at rest and $10\unit{Hz}$ at the peak. Let $p_i(t)$
+be the nominal probability for a ready neuron $i$ in the
+$1.0\unit{ms}$ bin at time $t$ from Eq.~\eqref{eq:differential-drive}.
+At the start of window $k$ we draw four random multipliers with
+mean one and relative standard deviation $c$. We hold them fixed
+for all 200 bins and draw a fresh set independently at the next
+window. The tilt continues to update $p_i(t)$ every millisecond.
+
+\paragraph{Fluctuation size.}
+We choose uniform multipliers. Let $X_{ik}$ be uniform on
+$[-\sqrt{3},\sqrt{3}]$, with zero mean and unit variance. The
+multiplier $M_{ik}$ and the resulting spike probability
+$\widetilde p_i(t)$ in window $k$ are
+\begin{equation}
+\label{eq:window-probability}
+ M_{ik}=1+cX_{ik},\qquad
+ \widetilde p_i(t)=M_{ik}\,p_i(t),\qquad c\in\{0,0.10,0.20,0.40\}.
+\end{equation}
+At fixed tilt this preserves the mean probability. Individual windows
+can exceed the nominal peak rate. All probabilities remain valid
+without clipping. Given the probabilities, ready neurons make
+independent Bernoulli draws. The $4.0\unit{ms}$ refractory period
+continues across window boundaries. The decoder and gain in
+Eq.~\eqref{eq:differential-decoder} are unchanged.
+
+\paragraph{Correlation between probabilities.}
+For $c>0$, let $\rho$ be the Pearson correlation of the two multipliers
+within each group. At fixed tilt this is also the correlation of
+the two firing probabilities across windows. We test $\rho=0$,
+$\pm0.10$ and $\pm0.20$. The four A--B pairs have correlation
+$\rho$ in the equal case and $-\rho$ in the opposite case.
+
+To generate these uniform variables, let $\Phi$ denote the standard
+normal cumulative distribution function. For each pair of neurons
+$i,j$ let $\rho_{ij}$ be its target correlation. In each window
+draw four jointly normal variables $Z_{ik}$ with standard normal
+marginals and the following pairwise correlations
+\begin{equation}
+\label{eq:correlated-input}
+ \operatorname{corr}(Z_{ik},Z_{jk})=2\sin(\pi\rho_{ij}/6),\qquad
+ X_{ik}=\sqrt{3}\,[2\Phi(Z_{ik})-1].
+\end{equation}
+This adjustment gives the requested correlation after transformation.
+In a separate check of one million windows per pattern, all six
+pairwise correlations were within $0.004$ of their targets.
+
+\begin{center}
+\captionof{table}{Survival for independent probability fluctuations
+in 100,000 trials per row. The first row uses the original encoder
+without fluctuations. Each uncertainty is one Monte Carlo standard
+deviation of the estimated probability.}
+\label{tab:corr-reference}
+\small
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+Relative SD $c$ & Range of $M_{ik}-1$ & Survivors & Survival probability\\
+\midrule
+\corrreference
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\newcommand{\corrtable}[1]{%
+\begingroup
+\small
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Within groups & Between groups & $c=10\%$ & $c=20\%$ & $c=40\%$\\
+\midrule
+#1
+\bottomrule
+\end{tabular*}
+\endgroup}
+
+\clearpage
+\subsection{Equal correlation for all six pairs}
+We run 5,000 trials per start in Figure~\ref{fig:p}, or 100,000 per
+setting. Each count difference sets the next force. A trial fails
+at the first $200\unit{ms}$ update outside $\pm16^\circ$.
+\begin{center}
+\input{tmp/corr_survival_0.tex}
+\captionof{figure}{Two-sided differential control with a windowed
+decoder. All six pairs of firing probabilities have correlation
+$\rho$. Each row shows one fluctuation size $c$.
+(a) Survival over time. (b) Change in survivors per 1,000 trials
+relative to independent fluctuations at the same $c$ (dashed).}
+\label{fig:corr-equal}
+\end{center}
+
+\begin{center}
+\captionof{table}{Probability of surviving $60\unit{s}$ for equal
+correlations, with one Monte Carlo standard deviation per estimate.
+The middle row uses the independent trials in
+Table~\ref{tab:corr-reference}.}
+\label{tab:corr-equal}
+\corrtable{\correqual}
+\end{center}
+At $c=10\%$, survival at the two extreme correlations is equivalent
+within one paired standard deviation. At $c=40\%$, changing all
+six correlations from $-0.20$ to $+0.20$ reduces survival by
+$0.011\pm0.001$.
+
+\clearpage
+\subsection{Opposite correlations within and between groups}
+The two pairs within groups have probability correlation $\rho$ and
+the four pairs between A and B have correlation $-\rho$. We keep
+the same starts, trial counts and decoder settings as in
+Figure~\ref{fig:corr-equal}.
+\begin{center}
+\input{tmp/corr_survival_1.tex}
+\captionof{figure}{Two-sided differential control with a windowed
+decoder. Negative $\rho$ means positive correlation between A and B.
+(a) Survival over time. (b) Change from independent fluctuations
+at the same $c$. Both columns use the scales in
+Figure~\ref{fig:corr-equal}.}
+\label{fig:corr-opposed}
+\end{center}
+
+\begin{center}
+\captionof{table}{Probability of surviving $60\unit{s}$ for opposite
+correlations, with one Monte Carlo standard deviation per estimate.
+The middle row repeats the independent trials in
+Table~\ref{tab:corr-equal}.}
+\label{tab:corr-opposed}
+\corrtable{\corropposed}
+\end{center}
+At $c=40\%$, survival is $0.680\pm0.001$ with $-0.20$ within groups
+and $+0.20$ between A and B. Reversing both signs gives
+$0.664\pm0.001$. The paired drop is $0.015\pm0.001$.
+Both correlations change together, so this test cannot isolate the
+effect of correlation between A and B.
+
+\clearpage
+\subsection{How much does correlation change survival?}
+At each fluctuation size we compare survival with $\rho=0$ using
+the same starts, underlying normal draws and spike random numbers.
+We subtract the two survival indicators within each pair of trials
+and average within each start. We weight the 20 means equally and
+estimate uncertainty from the paired differences within each start.
+We calculate all differences before rounding.
+
+\begin{center}
+\input{tmp/corr_change.tex}
+\captionof{figure}{Change in survival at $60\unit{s}$ with the
+windowed decoder. Each point compares 100,000 paired trials with
+the independent reference at the same $c$. Positive values mean
+more survivors. Vertical bars show one Monte Carlo standard deviation
+of each estimated change.}
+\label{fig:corr-change}
+\end{center}
+
+\paragraph{Why the signs matter.}
+Let $C_A$ and $C_B$ be the total spike counts in A and B over one
+window at fixed tilt. The variance of the difference that drives
+the controller is
+\begin{equation}
+\label{eq:correlated-counts}
+ \operatorname{Var}(C_A-C_B)
+ =\operatorname{Var}(C_A)+\operatorname{Var}(C_B)
+ -2\operatorname{Cov}(C_A,C_B).
+\end{equation}
+Positive covariance between A and B reduces noise in the difference.
+Positive covariance within each group increases the variance of
+that group's count. With equal correlations these effects can
+partly cancel. Cancellation is limited when tilt raises the firing
+probability in one group and suppresses it in the other. With
+opposite signs the effects reinforce each other.
+
+\paragraph{How does correlation compare with controller choice?}
+In Table~\ref{tab:four-scores}, switching from one-sided to two-sided
+differential control raises survival by $0.098\pm0.006$. That gap is
+about six times the largest effect of reversing correlation signs
+at fixed fluctuation size ($0.015\pm0.001$). Increasing independent
+fluctuations from zero to $40\%$ reduces survival by $0.032\pm0.002$.
+For this experiment, these results favor choosing the encoding first,
+then stabilizing firing probabilities. Only two-sided differential
+control was tested with correlated probabilities, so the ranking
+under correlated noise remains open.
+
+\paragraph{Scope.}
+The correlations apply to probabilities at fixed tilt. We use the
+existing $200\unit{ms}$ window as the fluctuation duration. Run
+\texttt{python3 moon\_correlation.py} in \path{docs} to repeat the study.

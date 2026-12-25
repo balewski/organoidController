@@ -1,8 +1,9 @@
-"""Four neurons at 10 Hz. Run after moon_quantized.py --render for the report."""
+"""Pooled four-force sweep and five-controller comparison at 10 Hz. Run after moon_quantized.py --render for the report."""
 from concurrent.futures import ThreadPoolExecutor
 import json
-from math import radians
+from math import hypot, radians
 
+import moon_bits as bits
 import moon_quantized as q
 import moon_one_sided as one
 from moon_carrier import SELECTED
@@ -10,13 +11,18 @@ from moon_population import H, KP, OUT, START, STEPS, TRIALS, TUNED
 from moon_spikes import sig, population_paths
 
 CELL = (10,4)
-NAMES = dict(two='Two-sided',one='One-sided',pool='Carrier',four='Four forces')
-COLORS = dict(two='2858A0',one='80518A',pool='007C82',four='BF4D13')
+NAMES = dict(two='Two-sided differential',one='One-sided differential',pool='Carrier',
+             four='Quantized one-sided',bits='Quantized differential')
+COLORS = dict(two='2858A0',one='80518A',pool='007C82',four='BF4D13',bits='9D205D')
 SPEC = json.loads(q.CHOICES.read_text())[str(CELL)]['carry']
 EDGE, SLOPE, POWER, UNIT, _ = SPEC
 CARRIER = SELECTED[10][:3]
 assert SPEC == [6,.5,3,5.,0] and CARRIER == (7,.5,3)
 TESTS = 10000
+
+
+# The focused study reuses the 10 Hz, four-neuron trials.
+POOLED = {cell:('four' if cell==CELL else str(cell)) for cell in q.CELLS}
 
 
 def simulate():
@@ -26,8 +32,14 @@ def simulate():
     other = one.channel(10,one.SELECTED)
     def task(job):
         group,key = job
-        method,spec = specs[key]
         runs,seed,starts,traces = sets[group]
+        if key=='bits':
+            # Match Section 8, which uses independent streams from the count encoders.
+            seed = dict(all=26000000,window=27000000,mirror=27100000)[group]
+            peak,neurons = CELL
+            assert neurons==4
+            return bits.run(1,[bits.SELECTED[1]],runs,seed,starts,max(1,traces),peak)
+        method,spec = specs[key]
         return q.run(CELL,method,spec,runs,seed,starts,traces,
                      paired_table=other if key=='one' else None)
     mirror = tuple(-x for x in START)
@@ -35,17 +47,19 @@ def simulate():
                 window=(TRIALS,15100000,[START],10),
                 mirror=(TRIALS,15300000,[mirror],10))
     sets['check'] = (TESTS,15400000,q.STARTS,0)
-    jobs = [(s,k) for s in sets for k in (specs if s in ('all','check') else NAMES)]
+    jobs = [(group,key) for group in sets for key in (specs if group=='check' else NAMES)]
+    jobs += [('all','poolSix'),('all','fourSeven')]
     results = {s:{} for s in sets}
     with ThreadPoolExecutor(5) as pool:
         for (s,k),row in zip(jobs,pool.map(task,jobs)):
             results[s][k] = row
             print(s,k,row['passes'],round(row['seconds'],3))
         choices = json.loads(q.CHOICES.read_text())
-        for n in (8,12):
-            spec = choices[str((10,n))]['carry']
-            for group in ('all','window'):
-                results[group][str(n)] = q.run((10,n),'carry',spec,*sets[group])
+        extra = {(group,key):pool.submit(q.run,cell,'carry',choices[str(cell)]['carry'],*sets[group])
+                 for cell,key in POOLED.items() if cell!=CELL for group in ('all','window')}
+        for (group,key),job in extra.items():
+            results[group][key] = job.result()
+            print(group,key,results[group][key]['passes'])
     for a,b in [('four','pool'),('four','poolSix'),('fourSeven','pool'),('poolSix','pool'),
                 ('four','fourSeven'),('four','two'),('two','pool'),('two','one')]:
         print(a,b,q.estimate([results['all']],a,b))
@@ -88,39 +102,76 @@ def draw_actuator():
     (OUT/'four_force_trace.tex').write_text('\n'.join(parts+[r'\end{tikzpicture}']))
 
 
+def angle_dots(paths,width,center,scale,ink,highlight):
+    # Coordinates in PDF points relative to the lower left of the current panel.
+    assert len(paths)==10
+    dots=[r'\node[inner sep=0pt] at (0,0) {\pdfliteral{q 1 J 1 j']
+    for j,path in reversed(list(enumerate(paths))):
+        dots.append(ink if j else highlight)
+        for k,t in enumerate(path['angle']):
+            x,y = k*width/STEPS,center+scale*t
+            assert 0<y<2*center
+            dots.append('%.3f %.3f m %.3f %.3f l'%(x,y,x+.001,y))
+        dots.append('S')
+    return dots+['Q}};']
+
+
 def draw_paths(results,panels,filename):
     """First ten runs from the highlighted start. Each dot is one plant state."""
     parts=[r'\begin{tikzpicture}[x=1bp,y=1bp,font=\footnotesize]']
     for i,(scenario,key,title) in enumerate(panels):
         case = results[scenario][key]
-        row,col = divmod(i,2)
-        parts.append(r'''\begin{scope}[xshift=%dbp,yshift=%dbp]
-\node[font=\small\bfseries] at (95,148) {%s};
+        row,col = divmod(i,3)
+        x = 145*col+72.5*row
+        parts.append(r'''\begin{scope}[xshift=%.1fbp,yshift=%dbp]
+\node[font=\footnotesize\bfseries] at (63,133) {%s};
 \foreach \t in {0,10,20,30,40,50,60}{
- \draw[black!12] ({190*\t/60},0)--++(0,135);
- \node[below] at ({190*\t/60},0) {\t};}
-\foreach \v in {-16,0,16}{\node[left] at (0,{64+3.2*\v}) {$\v$};}
-\draw[black!55,dashed] (0,12.8)--++(190,0) (0,115.2)--++(190,0);
-\draw[black!30] (0,64)--++(190,0);
-\draw[black!35] (0,0) rectangle (190,135);
-\node[font=\footnotesize\bfseries] at (95,126) {%s / 1,000 survived};'''%
-                     (224*col,-180*row,title,format(case['passes'],',')))
-        parts.append(r'\node[inner sep=0pt] at (0,0) {\pdfliteral{q 1 J 1 j')
-        for j,path in enumerate(case['paths'][::-1]):
-            parts.append('0.77 0.25 0.06 RG .8 w' if j==9 else '0.20 0.47 0.63 RG .44 w')
-            for k,t in enumerate(path['angle']):
-                x,y = k*190/STEPS,64+3.2*t
-                assert 0<y<119
-                parts.append('%.3f %.3f m %.3f %.3f l'%(x,y,x+.001,y))
-            parts.append('S')
-        parts.append(r'Q}};\end{scope}')
-    parts.append(r'''\node at (204,%d) {Elapsed time (s)};
-\node[rotate=90] at (-35,%d) {Pole angle $\theta$ (deg)};
-\end{tikzpicture}'''%(-26-180*row,64-90*row))
+ \draw[black!12] ({126*\t/60},0)--++(0,120);
+ \node[below] at ({126*\t/60},0) {\t};}
+\draw[black!55,dashed] (0,10)--++(126,0) (0,106)--++(126,0);
+\draw[black!30] (0,58)--++(126,0);
+\draw[black!35] (0,0) rectangle (126,120);
+\node[font=\footnotesize\bfseries] at (63,114) {%s / 1,000 survived};'''%
+                     (x,-162*row,title,format(case['passes'],',')))
+        if not col:
+            parts.append(r'\foreach \v in {-16,0,16}{\node[left] at (0,{58+3*\v}) {$\v$};}')
+        parts.extend(angle_dots(case['paths'],126,58,3,
+                               '0.20 0.47 0.63 RG .44 w','0.77 0.25 0.06 RG .8 w'))
+        parts.append(r'\end{scope}')
+    parts.append(r'''\node at (208,-188) {Elapsed time (s)};
+\node[rotate=90] at (-34,-23) {Pole angle $\theta$ (deg)};
+\end{tikzpicture}''')
     (OUT/filename).write_text('\n'.join(parts))
 
 
-def draw_survival(cases):
+def angle_insets(window,cases):
+    # Keep both insets clear of the five survival curves and the parent axes.
+    parts=[r'''\begin{scope}[font=\scriptsize]
+\filldraw[fill=white,draw=black!20,rounded corners=3bp] (4,6) rectangle (241,106);
+\node[rotate=90] at (11,56) {Tilt $\theta$ (deg)};
+\node at (134,13) {Time (s)};''']
+    for x,key,rank in [(34,'two','Best'),(139,'one','Worst')]:
+        score=q.probability_cell([cases],key)
+        parts.append(r'''\begin{scope}[xshift=%dbp,yshift=28bp]
+\node[font=\scriptsize\bfseries,text=%s] at (48,71) {%s};
+\node[text=%s] at (48,61) {\textbf{%s}\quad %s};
+\foreach \t in {0,20,40,60}{
+ \draw[black!14] ({1.6*\t},0)--++(0,54);
+ \node[below,inner sep=1pt] at ({1.6*\t},0) {\t};}
+\draw[black!55,densely dashed] (0,3)--++(96,0) (0,51)--++(96,0);
+\draw[black!30] (0,27)--++(96,0);
+\draw[black!25] (0,0) rectangle (96,54);'''%(x,key,NAMES[key],key,rank,score))
+        if key=='two':
+            parts.append(r'\foreach \v in {-16,0,16}{\node[left,inner sep=1pt] at (0,{27+1.5*\v}) {$\v$};}')
+        rgb=[int(COLORS[key][i:i+2],16)/255 for i in (0,2,4)]
+        ink=' '.join('%.3f'%(0.48+0.52*v) for v in rgb)+' RG .36 w'
+        bold=' '.join('%.3f'%v for v in rgb)+' RG .8 w'
+        parts.extend(angle_dots(window[key]['paths'],96,27,1.5,ink,bold))
+        parts.append(r'\end{scope}')
+    return parts+[r'\end{scope}']
+
+
+def draw_survival(cases,window):
     parts=[r'''\begin{tikzpicture}[x=1bp,y=1bp,font=\footnotesize,line join=round]
 \foreach \t in {0,10,20,30,40,50,60}{
  \draw[black!15] ({6.2*\t},0)--++(0,160);
@@ -131,10 +182,11 @@ def draw_survival(cases):
 \node[rotate=90] at (-39,80) {Fraction still inside cone};
 \node at (186,-23) {Elapsed time (s)};''']
     for i,key in enumerate(NAMES):
-        style = ('solid','densely dashed','dash dot','solid')[i]
+        style = ('solid','densely dashed','dash dot','solid','densely dotted')[i]
+        x,y = [(0,194),(142,194),(284,194),(66,177),(215,177)][i]
         parts.append(r'\definecolor{%s}{HTML}{%s}'%(key,COLORS[key]))
-        parts.append(r'\draw[%s,%s,line width=1.35pt] (%d,178)--++(17,0) node[right,text=black] {%s};'%
-                     (key,style,7+93*i,NAMES[key]))
+        parts.append(r'\draw[%s,%s,line width=1.35pt] (%d,%d)--++(17,0) node[right,text=black] {%s};'%
+                     (key,style,x,y,NAMES[key]))
         case=cases[key]
         losses = [0]*(STEPS+1)
         for step in case['times']:
@@ -149,26 +201,30 @@ def draw_survival(cases):
             path.append((x,400*(alive/case['trials']-.60)))
         assert alive==case['passes'] and path[-1][1]>=0
         parts.append(curve(path,key+','+style+',line width=1.15pt'))
+    parts.extend(angle_insets(window,cases))
     (OUT/'four_survival.tex').write_text('\n'.join(parts+[r'\end{tikzpicture}']))
 
 
 def render(results):
     draw_actuator()
-    sizes = {4:'four',8:'8',12:'12'}
-    population_paths({n:results['window'][key] for n,key in sizes.items()},'four_timing.tex')
+    population_paths({cell:results['window'][key] for cell,key in POOLED.items()},
+                     'four_timing.tex',show_alpha=True)
     draw_paths(results,[('window',key,'(%s) %s'%(letter,name))
-                        for letter,(key,name) in zip('abcd',NAMES.items())],'four_paths.tex')
-    draw_survival(results['all'])
+                        for letter,(key,name) in zip('abcde',NAMES.items())],'four_paths.tex')
+    draw_survival(results['all'],results['window'])
     def macro(name,rows):
         print(r'\def\%s{%%'%name,file=f)
-        for fields in rows:
+        for index,fields in enumerate(rows):
+            if name=='pooledSizes' and index and fields[0]:
+                print(r'\midrule',file=f)
             print(' & '.join(fields)+r'\\',file=f)
         print('}',file=f)
     with (OUT/'four_tables.tex').open('w') as f:
         first=results['all']
-        macro('pooledSizes',[[str(n),sig(first[key]['spec'][0]),str(2*n),
+        macro('pooledSizes',[[sig(fc) if n==4 else '',str(n),sig(first[key]['spec'][0]),
+                              sig(first[key]['spec'][1]),str(first[key]['spec'][2]),str(round(n*H*fc)),
                               format(first[key]['passes'],','),sig(first[key]['seconds']),
-                              q.probability_cell([first],key)] for n,key in sizes.items()])
+                              q.probability_cell([first],key)] for (fc,n),key in POOLED.items()])
         macro('fourTiming',[[name]+[str(results[s][key]['passes']) for s in ('window','mirror')]
                             for key,name in NAMES.items()])
         check=results['check']
@@ -177,6 +233,12 @@ def render(results):
         macro('fourMatch',[[edge,q.probability_cell([check],x),q.probability_cell([check],y),
                             r'$%.3f\pm%.3f$'%q.estimate([check],y,x)]
                            for edge,x,y in [('6.0','poolSix','four'),('7.0','pool','fourSeven')]])
+        # The bit encoder uses its own random stream, so add independent variances.
+        p_bits,sd_bits = q.estimate([first],'bits')
+        for name,key in [('twoOverBits','two'),('bitsOverCarrier','pool')]:
+            p,sd = q.estimate([first],key)
+            gap = p-p_bits if key=='two' else p_bits-p
+            print(r'\def\%s{$%.3f\pm%.3f$}'%(name,gap,hypot(sd_bits,sd)),file=f)
         for name,series,x,y in [('vsTwo',first,'four','two'),('vsCarrier',first,'four','pool'),
                                 ('vsSix',check,'fourSeven','four'),('checkTwo',check,'fourSeven','two')]:
             print(r'\def\%s{$%.3f\pm%.3f$}'%((name,)+q.estimate([series],x,y)),file=f)
@@ -184,4 +246,5 @@ def render(results):
 
 if __name__=='__main__':
     q.compile_worker()
+    bits.compile_worker()
     render(simulate())

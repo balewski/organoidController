@@ -1,5 +1,5 @@
 \newpage
-\section{Quantized two-sided control with four force levels}
+\section{Quantized differential control with four force levels}
 \label{sec:bits}
 \input{tmp/bit_tables.tex}
 \begin{center}
@@ -15,8 +15,8 @@ transmitted word changed.}
 \end{center}
 
 \subsection{One neuron pair per bit}
-Here \emph{two-sided} means that each bit raises one neuron's rate
-and suppresses its partner's. The sender selects a force and transmits
+Each differential pair transmits a bit by raising one neuron's rate
+and suppressing its partner's. The sender selects a force and transmits
 its two-bit label. The receiver sees only spikes. The sign bit $S$ selects the
 direction. The magnitude bit $W$ selects the weaker force when it is
 one. Let $G$ be the smaller force magnitude. Each copy uses four neurons,
@@ -38,15 +38,17 @@ $SW$ & Faster neurons & Force & 4 neurons (N) & 8 neurons (N) & 12 neurons (N)\\
 \end{tabular*}
 \end{center}
 
-We keep the two-sided drive of Section~\ref{sec:two-sided} at full
-modulation. A bit of one raises neuron 1 to $10\unit{Hz}$ and
-suppresses neuron 0 to $0.098\unit{Hz}$. A zero swaps their rates.
-Even at upright the sender must choose a word.
+Let $f_{\max}$ be the peak firing rate of the faster neuron in each
+pair. In Section~\ref{sec:four} the same frequency labels specify the
+upright rate, with peaks twice as high. We test $5.0$, $10$ and $20\unit{Hz}$. A one drives neuron 1
+to $f_{\max}$ and suppresses neuron 0. A zero swaps their rates.
+Figure~\ref{fig:bit-raster} uses a $10\unit{Hz}$ peak. Even at
+upright the sender must choose a word.
 
 \newpage
 \subsection{Decoding each bit from spike counts}
 Let $p_0$ and $p_H$ be the eligible-bin probabilities at the
-$1.0\unit{Hz}$ resting rate and the $10\unit{Hz}$ peak, calculated
+$1.0\unit{Hz}$ resting rate and the peak $f_{\max}$, calculated
 using Eq.~\eqref{eq:firing-probability}. Opposite shifts in log
 probability give the suppressed probability $p_L=p_0^2/p_H$.
 Neurons spike independently in $1.0\unit{ms}$ bins with a minimum
@@ -109,22 +111,25 @@ $e_W$ after voting, the probability of any word error is
 \end{equation}
 
 \begin{center}
-\captionof{table}{Exact error probabilities for a fixed word and
-one fresh $200\unit{ms}$ window. We combine the single-neuron count
-distributions of Section~4.3. For eight neurons we convolve two
-count distributions per side. The entry rounded to zero is positive.}
+\captionof{table}{Exact error probabilities for one fixed word in a
+fresh $200\unit{ms}$ window. The columns $G$ and $2G$ give the
+magnitude sent. For eight neurons we convolve two count distributions
+per side. Entries printed as 0.000 are positive.}
 \label{tab:bit-errors}
-\begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}rrrrr@{}}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
 \toprule
-Neurons & Magnitude sent & Sign error & Magnitude error & Word error\\
+& & & \multicolumn{2}{c}{Magnitude error} & \multicolumn{2}{c}{Word error}\\
+\cmidrule(lr){4-5}\cmidrule(l){6-7}
+$f_{\max}$ (Hz) & Neurons & Sign error & $G$ & $2G$ & $G$ & $2G$\\
 \midrule
 \bitErrors
 \bottomrule
 \end{tabular*}
 \end{center}
-For a fixed bit, a pair ties with probability $0.129$. Choosing the weaker magnitude
-on ties makes weak commands more reliable and strong commands less
-reliable. The design criterion is survival under feedback.
+At peaks of $5.0$, $10$ and $20\unit{Hz}$, a single pair ties
+with probabilities $0.362$, $0.129$ and $0.014$, respectively.
+Choosing the weaker magnitude on ties favors weak commands.
 
 \newpage
 \subsection{Choosing which word to send}
@@ -190,7 +195,7 @@ selects $-3.0\unit{N}$ (word $01$). Only the sign bit changes.
 This switching allows a small average push even though zero force
 is unavailable.
 
-\paragraph{Search.}
+\paragraph{Search at a peak of $10\unit{Hz}$.}
 We ranked designs by the fraction of trials staying inside
 $\pm16^\circ$ for $60\unit{s}$, breaking ties by mean duration.
 For each population we screened 240 direct and 1,080 error-carrying
@@ -202,16 +207,34 @@ These choices are the best found in the final grid.
 
 \newpage
 \subsection{Windowed control over 60 seconds}
-\label{sec:bit-window}
+For each population we keep the sender settings in
+Table~\ref{tab:bit-settings} fixed across rates. This isolates the
+effect of changing the differential drive. At peaks of $5.0$, $10$
+and $20\unit{Hz}$, the suppressed neuron fires at $0.20$, $0.098$
+and $0.047\unit{Hz}$, respectively.
+
 \begin{center}
 \input{tmp/bit_paths.tex}
-\captionof{figure}{Two-bit control from the highlighted start in
-Figure~\ref{fig:p}. Each panel shows the first ten trials at
-$200\unit{ms}$ intervals, with the first trial in orange. Counts
-include 1,000 trials. Dashed lines show the $\pm16^\circ$ limits.}
+\captionof{figure}{Quantized differential control with a windowed decoder.
+Rows give the peak rate per neuron and columns the total neuron count.
+Dots show the first ten trials every $200\unit{ms}$. Orange highlights
+the first trial. Each panel counts how many of 1,000 trials stayed
+within the dashed $\pm16^\circ$ limits for $60\unit{s}$.}
 \label{fig:bit-paths}
 \end{center}
 
+\paragraph{What the panels share.}
+All trials start from the highlighted state in Figure~\ref{fig:p}.
+The sender can change the word every $1.0\unit{ms}$. The receiver
+waits for the complete $200\unit{ms}$ count before applying the
+decoded force in the next interval. The first push is randomly
+chosen from $\pm G$. At $20\unit{Hz}$ the ten plotted trials yield only four
+distinct force sequences with eight neurons and three with twelve.
+Identical sequences give overlapping trajectories.
+
+\newpage
+\subsection{Survival across all 20 starts}
+\label{sec:bit-window}
 \paragraph{How the bits are assigned.}
 In increasing force order, the Gray words are $00,01,11,10$.
 Binary ordering uses $00,01,10,11$ and parity ordering uses
@@ -220,7 +243,8 @@ positive forces. Only the Gray assignment gives a dedicated sign
 bit and a dedicated magnitude bit.
 
 \begin{center}
-\captionof{table}{Survival probability with 500 fresh trials at
+\captionof{table}{Word assignment at a $10\unit{Hz}$ peak.
+Survival probability with 500 fresh trials at
 each of 20 starts. Each uncertainty is one Monte Carlo standard
 deviation of the estimate, accounting for the fixed starts.
 The direct rule uses its own tuned parameters and fair ties.
@@ -238,14 +262,15 @@ Sender and decoder & 4 neurons & 8 neurons & 12 neurons\\
 \end{center}
 
 \begin{center}
-\captionof{table}{Selected two-sided encoders with a $10\unit{Hz}$
-peak. The same trials as the last row of Table~\ref{tab:bit-rules}
-give the pass counts and mean durations capped at $60\unit{s}$.}
+\captionof{table}{Windowed differential control using Gray coding and
+the weaker magnitude on ties. Each row uses 10,000 trials, equally
+divided among 20 starts. The $10\unit{Hz}$ rows reproduce the final
+row of Table~\ref{tab:bit-rules}. Mean duration is capped at $60\unit{s}$.}
 \label{tab:bit-scores}
 \small
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rlrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrlrrr@{}}
 \toprule
-Neurons & Decoder & Passes out of 10,000 & Mean (s) & Survival probability\\
+$f_{\max}$ (Hz) & Neurons & Decoder & Passes & Mean (s) & Survival probability\\
 \midrule
 \bitScores
 \bottomrule
@@ -256,10 +281,14 @@ Neurons & Decoder & Passes out of 10,000 & Mean (s) & Survival probability\\
 Summing counts preserves the margin of each decision. A majority vote
 gives a narrow win the same weight as a large one. For a constant
 strong command, Table~\ref{tab:bit-errors} shows fewer word errors
-with eight neurons. The $10\unit{Hz}$ rate here is the peak,
-while Section~\ref{sec:four} uses it as the carrier and allows
-$20\unit{Hz}$. Within this section, the sender settings also vary,
-so survival differences reflect both tuning and decoding.
+with eight neurons. Sender settings also vary by population, so the
+survival differences reflect both tuning and decoding.
+
+\paragraph{No observed failures.}
+At $20\unit{Hz}$, all 10,000 trials passed for both eight and twelve
+neurons. The sample standard error is then zero. A failure probability
+as high as about three in 10,000 is still compatible with this result
+at the one-sided $95\%$ confidence level.
 
 Run \texttt{python3 moon\_bits.py --search} in \path{docs} to repeat
 the search and validation.

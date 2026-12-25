@@ -2,6 +2,7 @@
 from array import array
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
+from decimal import Decimal, ROUND_HALF_UP
 from itertools import product
 from math import degrees, radians, sqrt
 from random import Random
@@ -37,7 +38,7 @@ def original(fc):
     return channel(fc,*TUNED)
 
 
-def run(cell,method,spec,trials,seed,starts=STARTS,traces=0,paired_table=None):
+def run(cell,method,spec,trials,seed,starts=STARTS,traces=0,paired_table=None,*,beta=None,gain=KP):
     fc,n = cell
     edge,a,p,force,k = spec
     baseline = round(n*H*fc) if method in ('quant','carrier','carry','stepped') else 0
@@ -50,11 +51,14 @@ def run(cell,method,spec,trials,seed,starts=STARTS,traces=0,paired_table=None):
         probs = table(fc,edge,a,p)
         scale = radians(edge)/(n*H*fc)
     assert trials%len(starts)==0
-    args = (trials,STEPS,n,BINS,GAP,seed,GRID,H,LIMIT,M,MP,L,G,KP,scale,*starts[0])
+    args = (trials,STEPS,n,BINS,GAP,seed,GRID,H,LIMIT,M,MP,L,G,gain,scale,*starts[0])
     data = (' '.join(map(str,args))+'\n').encode()+probs
     data += array('d',(v for start in starts for v in start)).tobytes()
     cmd = [WORKER,str(baseline),str(len(starts)),str(traces),
            'pool' if baseline else 'pair',str(force),str(k)]
+    if beta is not None:
+        assert method=='original' and force==0 and 0<=beta<1
+        cmd.append(str(beta))
     lines = subprocess.check_output(cmd,input=data).splitlines()
     assert len(lines)==trials
     paths = []
@@ -63,6 +67,12 @@ def run(cell,method,spec,trials,seed,starts=STARTS,traces=0,paired_table=None):
         t,f,c = (list(map(float,path[j::3])) for j in range(3))
         assert len(t)==len(c)+1==(int(lines[i]) or STEPS)+1
         assert (abs(t[-1])>LIMIT)==bool(int(lines[i]))
+        if beta is not None:
+            assert f[0]==0
+            filtered=0.
+            for v,count in zip(f[1:],c):
+                filtered=(1-beta)*scale*count+beta*filtered
+                assert abs(v-gain*filtered)<1.e-10
         if force:
             assert all(abs(v) in (force,2*force) for v in f)
             assert abs(f[0])==force
@@ -72,7 +82,7 @@ def run(cell,method,spec,trials,seed,starts=STARTS,traces=0,paired_table=None):
                 if k:
                     assert value*d>=0 and abs(value)==force*(2 if abs(d)>=k else 1)
                 else:
-                    x = residual+min(2*force,max(-2*force,KP*scale*d))
+                    x = residual+min(2*force,max(-2*force,gain*scale*d))
                     assert value*x>=0 and abs(value)==force*(2 if abs(x)>=1.5*force else 1)
                     residual = x-value
                     assert abs(residual)<=force+1.e-12
@@ -190,7 +200,10 @@ def estimate(results,key,other=None):
 
 def probability_cell(results,key):
     p,sd = estimate(results,key)
-    return r'$%.3f\,\pm\,%.3f$'%(p,sd)
+    # Keep half-way cases consistent across the individual and comparison tables.
+    def rounded(x):
+        return Decimal(str(x)).quantize(Decimal('.001'),rounding=ROUND_HALF_UP)
+    return r'$%s\,\pm\,%s$'%(rounded(p),rounded(sd))
 
 
 def actuator(request,unit):

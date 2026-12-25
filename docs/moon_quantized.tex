@@ -5,42 +5,42 @@
 \input{tmp/four_tables.tex}
 \begin{center}
 \input{tmp/quantized_raster.tex}
-\captionof{figure}{Four neurons with a $10\unit{Hz}$ carrier.
+\captionof{figure}{Four neurons with a $10\unit{Hz}$ carrier and $\alpha=0.50$.
 (a) The carts follow the tilt in Figure~\ref{fig:one-channel}.
-(b) All four neurons share the same firing rate. The normalized
-tilt magnitude $z$ sets the signed modulation $q_c$.
-(c) At the end of each $200\unit{ms}$ window, the receiver selects
-the force for the next interval. The dashed line marks zero.}
+(b) All four neurons share a firing rate and spike independently.
+(c) The receiver uses the total spike count in each $200\unit{ms}$
+window to select the force for the next interval.}
 \label{fig:qforce}
 \end{center}
 
-Let $G$ be a positive force in newtons and $F_k$ the command
-in interval $k$. The only permitted forces are
+\textbf{The slope $\alpha$ sets the sensitivity to small tilts.}
+Here \emph{one-sided} means one pool sharing the rate $f(\theta)$. Let $f_c$
+be the upright rate, $E$ the full-scale tilt and $n$ the exponent.
+The normalized tilt magnitude $z$ sets the signed modulation $q_c$.
+\begin{equation}
+ \label{eq:pooled-rate}
+ z=\min(|\theta|/E,1),\quad
+ \boxed{q_c=\operatorname{sgn}(\theta)\big[\alpha z+(1-\alpha)z^n\big]},
+ \quad f(\theta)=f_c(1+q_c).
+\end{equation}
+Near upright, the rate changes by $\alpha f_c/E$ per unit of tilt.
+In Figure~\ref{fig:qforce}, $\alpha=0.50$, $E=6.0^\circ$ and $n=3$,
+so the slope is $0.83\unit{Hz/deg}$.
+
+\subsection{From spikes to four forces}
+The receiver chooses the force $F_k$ for interval $k$ from four
+levels with $G=5.0\unit{N}$ (see \ref{app:four-sweep}).
 \begin{equation}
  \label{eq:force-levels}
    \boxed{F_k\in\{-2G,-G,+G,+2G\}.}
 \end{equation}
-We use $G=5.0\unit{N}$ from the search in \ref{app:four-sweep}.
-The two possible magnitudes are $5.0$ and $10\unit{N}$.
-
-\subsection{From spikes to four forces}
-Here \emph{one-sided} means one pool of neurons. All rates move
-together above or below the carrier. In Section~\ref{sec:one}
-the two groups instead take turns responding to the tilt.
-
-Let $M_n$ be the total number of neurons, $h=0.20\unit{s}$ the window
-length and $f_c=10\unit{Hz}$ the upright rate. We use the spiking
-model of Section~\ref{sec:carrier}, including the $4.0\unit{ms}$
-minimum spacing. Let $C$ count all spikes in the completed window,
-$C_0=M_n h f_c$ be the expected upright count and $d=C-C_0$ the excess.
-
-With four neurons, $C_0=8$ and the full-scale tilt is $6.0^\circ$.
-Each excess spike adds $0.46\unit{N}$ to the proportional request.
-A count of 12 gives $d=4$ and requests
-about $1.8\unit{N}$, below the smallest available positive force.
-The receiver carries the rounding error into its next decision.
-Until the first count arrives, it applies $+G$ or $-G$ with equal
-probability.
+We keep the $4.0\unit{ms}$ minimum spike spacing of Section~\ref{sec:carrier}.
+Let $C$ count all spikes from $M_n$ neurons in a window of length
+$h=0.20\unit{s}$. The excess above the expected upright count
+$C_0=M_n h f_c$ is $d=C-C_0$. In Figure~\ref{fig:qforce}, $C_0=8$.
+Each excess spike adds $0.46\unit{N}$ to the request, so 12 spikes
+request $1.8\unit{N}$. Until the first count arrives, the receiver
+applies $+G$ or $-G$ with equal probability.
 
 \newpage
 \subsection{From the requested force to the applied force}
@@ -77,50 +77,68 @@ The last count at $20\unit{s}$ would set the next command.}
 \label{fig:qcommands}
 \end{center}
 
-A silent window requests about $-3.7\unit{N}$. Repeatedly applying
+At the settings in Figure~\ref{fig:qforce}, a silent window requests about $-3.7\unit{N}$. Repeatedly applying
 $-5.0\unit{N}$ would push too hard. The stored error occasionally
 changes the sign of the next command. Even when the orange trace
 is constant, the blue trace keeps switching.
 
 \newpage
 \subsection{Windowed control over 60 seconds}
-The shared rate follows Eq.~\eqref{eq:carrier-map} with central
-slope $\alpha=0.50$ and exponent $n=3$. The full-scale tilt $E$
-sets where the rate reaches zero or $20\unit{Hz}$. With four neurons
-$E=6.0^\circ$. With eight or twelve it is $8.0^\circ$.
-Each additional spike changes the force request by $K_P E/C_0$
-before clipping, with $E$ in radians.
+The carrier frequencies $f_c=5.0$, $10$ and $20\unit{Hz}$ allow
+peak rates of $10$, $20$ and $40\unit{Hz}$, respectively.
+Each panel shows the slope $\alpha$ used in Eq.~\eqref{eq:pooled-rate}.
 
 \begin{center}
 \input{tmp/four_timing.tex}
-\captionof{figure}{One-sided quantized control from the highlighted
-start in Figure~\ref{fig:p}. Each panel shows the first ten trials
-at $200\unit{ms}$ intervals, with the first trial in orange. Counts
-include 1,000 trials. Dashed lines show the $\pm16^\circ$ limits.}
+\captionof{figure}{Quantized one-sided control with a windowed decoder.
+Rows give the carrier frequency and columns the total neuron count.
+Dots show the first ten trials every $200\unit{ms}$. Orange highlights
+the first trial. Each panel counts how many of 1,000 trials stayed
+within the dashed $\pm16^\circ$ limits for $60\unit{s}$.}
 \label{fig:four-timing}
 \end{center}
 
-\paragraph{Which trials count?}
-The figure starts at $-2.9^\circ$ and $-0.23\unit{deg/s}$.
-The table gives equal weight to all 20 initial states. A trial passes
-if all 300 updates through $60\unit{s}$ stay inside the cone.
-The pole moves throughout each count. Spikes in one interval can
-affect the force only in the following interval.
+\paragraph{What the panels share.}
+Every trial starts from the highlighted state in Figure~\ref{fig:p},
+at $-2.9^\circ$ and $-0.23\unit{deg/s}$. Rates follow the moving
+pole every $1.0\unit{ms}$. Each completed count sets the force for
+the next $200\unit{ms}$ interval. The first push is randomly chosen
+from $\pm5.0\unit{N}$.
+
+\newpage
+\subsection{Survival across all 20 starts}
+We repeat the test with 500 fresh trials at each initial state in
+Figure~\ref{fig:p}. The pooled encoder uses the rate mapping in
+Eq.~\eqref{eq:pooled-rate}. For each combination of carrier frequency
+and population size we use the full-scale angle $E$, central slope
+$\alpha$ and exponent $n$ selected in \ref{app:four-sweep}.
+We keep $G=5.0\unit{N}$ throughout.
 
 \begin{center}
-\captionof{table}{Pooled carrier at $10\unit{Hz}$ with 500 fresh trials
-at each start. Mean duration is capped at $60\unit{s}$. Uncertainty
-is one Monte Carlo standard deviation of the estimated probability,
-computed separately within each start and combined with equal weights.}
+\captionof{table}{Windowed one-sided control. The expected count at
+upright is $C_0$. A pass requires all 300 updates inside the cone.
+Mean duration is capped at $60\unit{s}$. The uncertainty is one Monte
+Carlo standard deviation of the survival estimate, calculated within
+each start and combined with equal weights.}
 \label{tab:pooled-sizes}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrrr@{}}
 \toprule
-Neurons & $E$ (deg) & $C_0$ & Passes out of 10,000 & Mean (s) & Survival probability\\
+$f_c$ (Hz) & Neurons & $E$ (deg) & $\alpha$ & $n$ & $C_0$ & Passes & Mean (s) & Survival probability\\
 \midrule
 \pooledSizes
 \bottomrule
 \end{tabular*}
 \end{center}
+
+\paragraph{What an extra spike does.}
+Before clipping, each excess spike adds $K_P E/C_0$ to the request,
+with $E$ in radians. For eight neurons the full-scale angle stays
+at $8.0^\circ$. Raising the carrier from $5.0$ to $20\unit{Hz}$
+increases $C_0$ from 8 to 32, reducing the force increment from
+$0.61$ to $0.15\unit{N}$. The receiver still chooses among the same
+four forces. Its stored error lets a smaller change in the request
+affect later decisions.
 
 \paragraph{Why pooling helps.}
 For independent neurons the standard deviation of the total count
@@ -129,6 +147,9 @@ grows as $M_n$. At fixed $E$ the noise in the force request before
 clipping therefore falls as $1/\sqrt{M_n}$. The four allowed
 commands stay the same.
 
-\ref{app:four-sweep} gives the search and results for three carrier
-frequencies. Section~\ref{sec:comparison} checks the alternative
+\paragraph{Interpreting the sweep.}
+The rows change both the firing budget and the selected mapping.
+The higher carrier requires each neuron to sustain a higher peak rate.
+The separate validation in \ref{app:four-sweep} uses 1,000 trials
+per configuration. Section~\ref{sec:comparison} checks the alternative
 $E=7.0^\circ$ mapping with four neurons.

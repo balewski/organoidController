@@ -1,5 +1,6 @@
 """Differential bit pairs for four force levels. Use --search to repeat tuning."""
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal, ROUND_HALF_UP
 from itertools import product
 from math import degrees, radians
 from pathlib import Path
@@ -11,14 +12,21 @@ import sys
 
 from moon_pd import M, MP, L, G, initial_states, acceleration
 from moon_population import (P0, probability, H, BINS, GAP, DT, KP, LIMIT, STEPS,
-                             OUT, START, count_law)
+                             OUT, START, RATES, count_law)
 from moon_spikes import sig
 
 HERE = Path(__file__).resolve().parent
 WORKER = OUT/'bit_trials'
 STARTS = initial_states()
-HIGH = probability(10)
-LOW = P0**2/HIGH
+
+
+def bit_probabilities(peak):
+    high = probability(peak)
+    return high,P0**2/high
+
+
+# The ramp and the word assignment study use the 10 Hz reference case.
+HIGH,LOW = bit_probabilities(10)
 WORDS = ((0,1,3,2),(0,1,2,3),(0,3,1,2))
 LEVELS = (-2,-1,1,2)
 COPIES = (1,2,3)
@@ -31,8 +39,8 @@ def compile_worker():
                     HERE/'moon_bits.cpp','-o',WORKER],check=True)
 
 
-def run(copies,specs,n,seed,starts=STARTS,traces=0):
-    args=(copies,n,len(starts),STEPS,BINS,GAP,seed,traces,H,LIMIT,M,MP,L,G,KP,HIGH,LOW)
+def run(copies,specs,n,seed,starts=STARTS,traces=0,peak=10):
+    args=(copies,n,len(starts),STEPS,BINS,GAP,seed,traces,H,LIMIT,M,MP,L,G,KP,*bit_probabilities(peak))
     rows=[args,*starts]+[(g,radians(e),a,p,c,*(tie or [0])) for g,e,a,p,c,*tie in specs]
     data=''.join(' '.join(map(str,row))+'\n' for row in rows)
     lines=subprocess.check_output([WORKER],input=data,text=True).splitlines()
@@ -56,7 +64,7 @@ def run(copies,specs,n,seed,starts=STARTS,traces=0):
         assert (abs(t)>LIMIT)==bool(int(lines[i]))
         paths.append(dict(angle=list(map(degrees,angle)),force=force,word=list(map(int,bits))))
     times=list(map(int,lines))
-    return dict(spec=specs[0],times=times,paths=paths,passes=times.count(0),
+    return dict(spec=specs[0],trials=n,times=times,paths=paths,passes=times.count(0),
                 seconds=mean(H*(k or STEPS) for k in times))
 
 
@@ -127,16 +135,19 @@ DIRECT = {1:(2.2,5.5,0,0,1),2:(2.,6.5,0,0,0),3:(2.,6.5,0,0,0)}
 
 def validate(pool):
     jobs={}
-    for copies,spec in SELECTED.items():
-        variants=dict(selected=spec, fair=(*spec[:-1],0),direct=DIRECT[copies],
-                      binary=(*spec[:4],1,0),parity=(*spec[:4],2,0))
+    for peak,copies in product(RATES,COPIES):
+        spec=SELECTED[copies]
+        variants=dict(selected=spec)
+        if peak==10:
+            variants.update(fair=(*spec[:-1],0),direct=DIRECT[copies],
+                            binary=(*spec[:4],1,0),parity=(*spec[:4],2,0))
         for name,v in variants.items():
-            jobs[copies,name]=pool.submit(run,copies,[v],TESTS,26000000,STARTS,1)
-        jobs[copies,'start']=pool.submit(run,copies,[spec],1000,27000000,[START],10)
-    results={k:{} for k in COPIES}
-    for (k,name),job in jobs.items():
-        r=results[k][name]=job.result()
-        print(k,name,r['passes'],r['seconds'],flush=True)
+            jobs[peak,copies,name]=pool.submit(run,copies,[v],TESTS,26000000,STARTS,1,peak)
+        jobs[peak,copies,'start']=pool.submit(run,copies,[spec],1000,27000000,[START],10,peak)
+    results={rate:{k:{} for k in COPIES} for rate in RATES}
+    for (peak,k,name),job in jobs.items():
+        r=results[peak][k][name]=job.result()
+        print(peak,k,name,r['passes'],r['seconds'],flush=True)
     (OUT/'bit_validation.json').write_text(json.dumps(results))
     return results
 
@@ -246,17 +257,19 @@ def raster(spec):
         emit(r'\end{tikzpicture}')
 
 
+def fmt(x):
+    return str(Decimal(str(x)).quantize(Decimal('.001'),rounding=ROUND_HALF_UP))
+
+
 def render(results):
     from moon_spikes import population_paths
-    from moon_quantized import estimate
-    from decimal import Decimal, ROUND_HALF_UP
-    def fmt(x):
-        return str(Decimal(str(x)).quantize(Decimal('.001'),rounding=ROUND_HALF_UP))
+    from moon_quantized import probability_cell as cell_for_cases
     def cell(r,key):
-        mu,sd=estimate([r],key)
-        return r'$%s\pm%s$'%(fmt(mu),fmt(sd))
+        return cell_for_cases([r],key)
     raster(SELECTED[1])
-    population_paths({4*k:results[k]['start'] for k in COPIES},'bit_paths.tex')
+    titles = {4*k:fr'{4*k} neurons, $\alpha={SELECTED[k][2]:.2f}$' for k in COPIES}
+    population_paths({(peak,4*k):results[peak][k]['start']
+                      for peak,k in product(RATES,COPIES)},'bit_paths.tex',column_titles=titles)
     def law(p,k):
         single = count_law(p)
         if k!=2:
@@ -271,28 +284,32 @@ def render(results):
     with (OUT/'bit_tables.tex').open('w') as f:
         def rows(name,records):
             print(r'\def\%s{%%'%name,file=f)
-            for fields in records:
+            for index,fields in enumerate(records):
+                if name in ('bitErrors','bitScores') and index and fields[0]:
+                    print(r'\midrule',file=f)
                 print(' & '.join(fields)+r'\\',file=f)
             print('}',file=f)
         def vote(v,k):
             return v if k!=3 else v*v*(3-2*v)
         terms=[]
-        for k in COPIES:
-            hi,lo=law(HIGH,k),law(LOW,k)
+        for peak,k in product(RATES,COPIES):
+            hi,lo=(law(p,k) for p in bit_probabilities(peak))
             tied=sum(x*y for x,y in zip(hi,lo))
             wrong=sum(x*sum(lo[i+1:]) for i,x in enumerate(hi))
             sign=vote(wrong+.5*tied,k)
-            for label,m in [('G',wrong),('2G',wrong+tied)]:
-                size=vote(m,k)
-                error=sign+size-sign*size
-                terms.append([str(4*k),'$'+label+'$',fmt(sign),fmt(size),fmt(error)])
+            sizes=[vote(m,k) for m in (wrong,wrong+tied)]
+            errors=[sign+size-sign*size for size in sizes]
+            terms.append([sig(peak) if k==1 else '',str(4*k),fmt(sign),
+                          *map(fmt,sizes),*map(fmt,errors)])
         rows('bitErrors',terms)
-        rows('bitRules',[[title]+[cell(results[k],key) for k in COPIES] for title,key in (
+        rows('bitRules',[[title]+[cell(results[10][k],key) for k in COPIES] for title,key in (
             ('Direct threshold','direct'),('Parity, fair ties','parity'),
             ('Binary, fair ties','binary'),('Gray, fair ties','fair'),
             ('Gray, weak on ties','selected'))])
-        rows('bitScores',[[str(4*k),rule,format(results[k]['selected']['passes'],','),
-             sig(results[k]['selected']['seconds']),cell(results[k],'selected')]
+        rows('bitScores',[[sig(peak) if k==1 else '',str(4*k),rule,
+             format(results[peak][k]['selected']['passes'],','),
+             sig(results[peak][k]['selected']['seconds']),cell(results[peak][k],'selected')]
+             for peak in RATES
              for k,rule in zip(COPIES,('One pair per bit','Sum counts','Majority vote'))])
 
 

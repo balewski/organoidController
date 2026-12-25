@@ -1,4 +1,4 @@
-// Two independently decoded bits. Each has one pair or three voting pairs.
+// Two independently decoded bits. Each has one pair, two pooled pairs or three voting pairs.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

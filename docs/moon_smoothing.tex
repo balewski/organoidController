@@ -1,0 +1,155 @@
+\clearpage
+\section{Exponential smoothing of the two-sided decoder}
+\label{app:smoothing}
+\input{tmp/smooth_table.tex}
+Does smoothing the decoded tilt keep the pole upright longer?
+We use the two-sided differential encoder of Section~\ref{sec:two-sided}
+with four neurons, two in each group. Each neuron has a $1.0\unit{Hz}$
+resting rate, a $10\unit{Hz}$ peak and a $4.0\unit{ms}$ refractory
+period. We retain the independent $1.0\unit{ms}$ spike draws.
+
+\subsection{What changes at readout?}
+After each $h=0.20\unit{s}$ window, Eq.~\eqref{eq:differential-decoder}
+gives the decoded signal $y_k$. We give the previous filtered value
+$\bar y_{k-1}$ weight $\beta$ and the new value weight $1-\beta$,
+where $0\le\beta<1$. Starting with $\bar y_{-1}=F_0=0$, we apply
+the proportional gain $K_P$ to the filtered signal.
+\begin{equation}
+\label{eq:smoothed-decoder}
+ \boxed{\bar y_k=(1-\beta)y_k+\beta\bar y_{k-1},\qquad
+ F_{k+1}=K_P\bar y_k.}
+\end{equation}
+With $\beta=0$ the force uses only the latest reading. With $\beta=0.50$
+the latest three weights are one half, one quarter and one eighth.
+
+\begin{center}
+\input{tmp/smooth_example.tex}
+\captionof{figure}{Windowed decoder. (a) One trial before and after filtering the
+signal. (b) Two closed-loop trials share the start from Figure~\ref{fig:noise}
+and the same random draws. The dot marks the first exit beyond $\pm16^\circ$.}
+\label{fig:smooth-example}
+\end{center}
+
+\paragraph{How much delay does the filter add?}
+The weights $(1-\beta)\beta^j$ for readings $j$ windows old give
+an added mean delay $\tau_\beta$ for slow signals. For independent,
+equal-variance errors at fixed tilt, the square root of the sum of squared
+weights gives the steady-state ratio $R_\beta$ of filtered to raw noise SD.
+\begin{equation}
+\label{eq:smooth-delay}
+ \tau_\beta=h\frac{\beta}{1-\beta},\qquad
+ R_\beta=\sqrt{\frac{1-\beta}{1+\beta}} .
+\end{equation}
+At $\beta=0.50$ the filter retains $58\%$ of the predicted noise SD
+and adds $200\unit{ms}$ of delay. The force still updates every $200\unit{ms}$.
+
+\clearpage
+\subsection{Smoothing at the original gain}
+We fix $K_P=2Mg$ and test each $\beta$ in 10,000 trials, 500 per initial state in
+Figure~\ref{fig:p}. A trial fails at the first $200\unit{ms}$ update
+outside $\pm16^\circ$. For each trial, the starting state and random
+number streams match across all nine settings. We simulate each
+control loop separately so the spike probabilities track its own tilt.
+
+\begin{center}
+\input{tmp/smooth_survival.tex}
+\captionof{figure}{Survival with a windowed decoder, four neurons and a
+$10\unit{Hz}$ peak. Each curve shows the fraction of 10,000 trials
+still inside the cone for one of the settings in Table~\ref{tab:smooth-scores}.}
+\label{fig:smooth-survival}
+\end{center}
+
+\begin{center}
+\captionof{table}{Effect of smoothing at fixed gain. Added delay and
+noise SD ratio follow Eq.~\eqref{eq:smooth-delay}. The last column
+gives the paired change in survival probability from $\beta=0$.
+Each uncertainty is one Monte Carlo standard deviation of the estimate,
+calculated within starts and combined with equal weights.}
+\label{tab:smooth-scores}
+\small
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$\beta$ & Added delay (ms) & $R_\beta$ & Survivors & Survival probability & Change\\
+\midrule
+\smoothScores
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\paragraph{Best tested setting.}
+The unfiltered decoder reproduces all 10,000 outcomes for two-sided
+differential control in Table~\ref{tab:four-scores}. Even the weakest
+smoothing tested, $\beta=0.05$, reduces survival by
+$0.025\pm0.003$. At $\beta=0.20$ the added delay is only
+$50\unit{ms}$, yet survival falls from $0.709\pm0.004$ to
+$0.602\pm0.005$.
+
+\paragraph{Why smoother commands can hurt balance.}
+As the pole returns toward vertical, the filter remembers larger
+tilts and keeps pushing in the previous direction. Near upright,
+a slowly varying signal has $\bar y(t)\approx y(t)-\tau_\beta\dot y(t)$.
+The second term acts like a negative derivative gain and can amplify
+oscillations. At the original gain, $\beta=0$ gave the highest
+$60\unit{s}$ survival.
+
+\clearpage
+\subsection{New baseline with lower gain and no smoothing}
+\label{sec:gain-validation}
+Reducing $K_P$ from $2Mg$ to $30\unit{N/rad}$ with $\beta=0$ improves
+$60\unit{s}$ survival by $3.51$ percentage points from the
+Section~\ref{sec:two-sided} start and by $3.81$ points across 20 starts.
+We use this lower gain without smoothing as the new baseline for testing
+the filter. The four neurons, $1.0\unit{Hz}$ resting rate, $10\unit{Hz}$
+peak, encoding map and $200\unit{ms}$ window are unchanged.
+
+\paragraph{Independent validation.}
+An exploratory search over gain and smoothing suggested testing gains near
+$30\unit{N/rad}$. We then ran one million fresh trials per setting from
+the start in Figure~\ref{fig:noise} and another million split equally
+among the 20 starts in Figure~\ref{fig:p}. The seven settings share
+random draws within each trial. All 14 million trajectories evolve in
+closed loop. The earlier search contributes no trials to these estimates.
+
+\begin{center}
+\input{tmp/gain_table.tex}
+\captionof{table}{Probability of staying within $\pm16^\circ$ for $60\unit{s}$
+with the windowed decoder. The first row repeats the Section~\ref{sec:two-sided}
+controller on the new trials. Each standard error (SE) is given in thousandths
+of probability.}
+\label{tab:gain-validation}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+& & & \multicolumn{2}{c}{Section~\ref{sec:two-sided} start} &
+\multicolumn{2}{c}{20 starts}\\
+\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Setting & $K_P$ (N/rad) & $\beta$ & Survival & SE $(10^{-3})$ & Survival & SE $(10^{-3})$\\
+\midrule
+\gainValidationRows
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\begin{center}
+\input{tmp/gain_changes.tex}
+\captionof{figure}{The first row compares the new baseline with
+Section~\ref{sec:two-sided}, both unsmoothed. The other rows compare each
+filter with the new baseline at $K_P=30\unit{N/rad}$. Bars show pointwise
+95\% confidence intervals ($\pm1.96$ paired SE). We estimate the variance of
+trial differences within each start and weight the starts equally.}
+\label{fig:gain-changes}
+\end{center}
+
+\paragraph{How much does smoothing contribute?}
+All three filters reduce survival relative to the new baseline in both
+tests. For example, across 20 starts, $\beta=0.05$ costs $1.71$ percentage
+points, leaving a $2.10$-point improvement over Section~\ref{sec:two-sided}.
+The intervals describe simulation uncertainty for these fixed starts.
+
+\smallskip
+\noindent{\small To repeat the two studies, run \texttt{python3 moon\_smoothing.py}
+and \texttt{python3 moon\_gain\_validation.py} in \path{docs}.}

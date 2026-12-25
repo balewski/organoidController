@@ -2,7 +2,7 @@
 from math import ceil, degrees, floor, radians
 from random import Random
 from moon_pd import CAP
-from moon_population import BINS, DT, GAP, H, OUT, probability, PAIRS, TRIALS, Encoder, study
+from moon_population import BINS, DT, GAP, H, OUT, probability, RATES, PAIRS, TRIALS, Encoder, study
 
 
 def sig(x):
@@ -115,9 +115,7 @@ def timeline(enc,filename,*,one_sided=False,force=None):
 \node[font=\footnotesize\bfseries,text=bankA] at (47.5,253) {Hold $+10^\circ$};
 \node[font=\footnotesize\bfseries,text=ink] at (190,253) {Linear ramp through upright};
 \node[font=\footnotesize\bfseries,text=bankB] at (332.5,253) {Hold $-10^\circ$};
-\foreach \t in {0,5,10,15,20}{\node[below] at ({19*\t},0) {\t};}
-\node at (190,-21) {Time (s)};
-\foreach \letter/\y in {a/232,b/179,c/52}{
+\foreach \letter/\y in {a/232,b/179}{
  \node[font=\small\bfseries,text=ink] at (-42,\y) {(\letter)};}
 \node[align=center,text=ink] at (-42,211) {True tilt\\$\theta$ ($^\circ$)};
 \node[align=center] at (-42,159) {Rate per\\cell (Hz)};
@@ -163,6 +161,9 @@ def timeline(enc,filename,*,one_sided=False,force=None):
             for t in train:
                 emit(r'\draw[line width=.62pt] (%.3f,-3.6)--++(0,7.2);'%(19*t))
             emit(r'\end{scope}')
+        emit(r'''\foreach \t in {0,5,10,15,20}{\node[below] at ({19*\t},0) {\t};}
+\node at (190,-21) {Time (s)};
+\node[font=\small\bfseries,text=ink] at (-42,52) {(c)};''')
         label = r'force (N)' if force else r'$\hat{\theta}$ ($^\circ$)'
         emit(r'\node[align=center,text=command] at (-42,31) {Decoded\\%s};'%label)
         lo,hi = floor(round(min(decoded),10)),ceil(round(max(decoded),10))
@@ -192,6 +193,7 @@ def timeline(enc,filename,*,one_sided=False,force=None):
 
 
 def grid(results,filename='moon_noise.tex'):
+    assert [row['peak'] for row in results] == [rate for rate in RATES for _ in PAIRS]
     with (OUT/filename).open('w') as f:
         def emit(s):
             print(s,file=f)
@@ -225,20 +227,32 @@ def grid(results,filename='moon_noise.tex'):
                 emit('S')
             emit(r'Q}};')
             survived = r['later']['survivors']
-            emit(r'\node[fill=white,inner sep=1pt,font=\footnotesize\bfseries] at (64,96) '
-                 + f'{{{survived:,} / {TRIALS:,} survived}};')
+            if 'alpha' in r:
+                emit(r'\node[anchor=west,inner sep=1pt,text=teal!70!black] at (2,96) '
+                     + fr'{{$\alpha={sig(r["alpha"])}$}};')
+                emit(r'\node[anchor=east,inner sep=1pt,font=\footnotesize\bfseries] at (126,96) '
+                     + f'{{{survived:,}/{TRIALS:,} passed}};')
+            else:
+                emit(r'\node[fill=white,inner sep=1pt,font=\footnotesize\bfseries] at (64,96) '
+                     + f'{{{survived:,} / {TRIALS:,} survived}};')
             emit(r'\end{scope}')
         emit(r'\node at (205,%d) {Elapsed time (s)};'%(-24-132*row))
         emit(r'\node[rotate=90] at (%d,%d) {Pole angle $\theta$ (deg)};'%(-47 if row else -33,51-66*row))
         emit(r'\end{tikzpicture}')
 
 
-def population_paths(results,filename):
-    rows = [dict(title=f'({label}) {n} neurons',
-                 later=dict(paths=[path['angle'] for path in case['paths']],
-                            survivors=case['passes']))
-            for label,(n,case) in zip('abc',results.items())]
-    assert list(results)==[4,8,12] and all(len(row['later']['paths'])==10 for row in rows)
+def population_paths(results,filename,column_titles=None,*,show_alpha=False):
+    rows = []
+    for rate in RATES:
+        for n in (4,8,12):
+            case = results[rate,n]
+            paths = [path['angle'] for path in case['paths']]
+            assert len(paths)==10 and len(case['times'])==TRIALS
+            title = column_titles[n] if column_titles is not None else f'{n} neurons'
+            rows.append(dict(peak=rate,title=title,
+                             later=dict(paths=paths,survivors=case['passes'])))
+            if show_alpha:
+                rows[-1]['alpha'] = case['spec'][1]
     grid(rows,filename)
 
 

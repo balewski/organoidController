@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
     // baseline count, the number of initial states and paths to record.
     // Windowed comparison runs select a pooled or paired
     // population, a force unit (zero for continuous force) and a count cutoff.
-    const bool comparison = argc == 7;
+    const bool comparison = argc == 7 || argc == 8;
     if (!comparison && argc != 4 && argc != 1) return 4;
     const bool carrier = argc == 4 || (comparison && string(argv[4]) == "pool");
     const double baseline = argc > 1 ? stod(argv[1]) : 0;
@@ -33,6 +33,9 @@ int main(int argc, char **argv) {
     const int traces = argc > 1 ? stoi(argv[3]) : 0;
     const double unit = comparison ? stod(argv[5]) : 0;
     const int cutoff = comparison ? stoi(argv[6]) : 0;
+    // Optional Appendix E filter on the continuous, differential readout.
+    const double beta = argc == 8 ? stod(argv[7]) : 0.;
+    if (argc == 8 && (carrier || unit || !(beta >= 0 && beta < 1))) return 6;
     int trials, steps, channels, bins, gap, seed, n;
     double h, limit, mass, mp, len, gravity, kp, scale, t0, w0;
     if (scanf("%d%d%d%d%d%d%d%lf%lf%lf%lf%lf%lf%lf%lf%lf%lf",
@@ -104,6 +107,9 @@ int main(int argc, char **argv) {
                     diff += !carrier && j%2 ? -count : count;
                 }
                 double f = kp*scale*(diff-baseline);
+                // Constant gain makes this identical to filtering decoded
+                // angles before multiplication by kp. F_0 and filter start at zero.
+                if (beta) f = (1-beta)*f + beta*previous;
                 if (unit && cutoff) {
                     const double excess = diff-baseline;
                     const bool right = excess==0 ? uniform01(coin+step+1)<0.5 : excess>0;

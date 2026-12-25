@@ -43,7 +43,7 @@ $f_{\max}$ (Hz) & Neurons $2N$ & Step (deg) & Mean (s) & Successes\\
 \thispagestyle{empty}
 \begin{center}
 \begin{tikzpicture}
-\node[inner sep=0,anchor=south west] (cover) {\includegraphics[width=.94\linewidth,height=.67\textheight,keepaspectratio]{moon_cartpole.png}};
+\node[inner sep=0,anchor=south west] (cover) {\includegraphics[width=.94\linewidth,height=.53\textheight,keepaspectratio]{moon_cartpole.png}};
 \begin{scope}[shift={(cover.south west)},x={(cover.south east)},y={(cover.north west)}]
 \node[black,font=\Large,fill=white,fill opacity=.88,text opacity=1,rounded corners=3pt,inner sep=4pt] at (.154,.237) {$g_{\mathrm{Moon}}=1.6\,\mathrm{m/s^2}$};
 \draw[white,line width=1pt,dash pattern=on 5pt off 4pt,
@@ -63,6 +63,25 @@ $f_{\max}$ (Hz) & Neurons $2N$ & Step (deg) & Mean (s) & Successes\\
 \captionof{figure}{Can a controller keep this pole upright on the Moon with just five decisions per second?}
 \label{fig:moon}
 \end{center}
+\begin{abstract}
+Can five force updates per second balance an $18\unit{m}$ pole on
+the Moon? With exact tilt measurements, proportional control allowed
+growing oscillations. Adding derivative feedback damped them. We then
+simulated five controllers that read spike counts every $200\unit{ms}$.
+A trial passed if the tilt stayed within $\pm16^\circ$ for $60\unit{s}$.
+
+With four neurons and a $10\unit{Hz}$ target, we ran 10,000 trials
+per controller. Quantized one-sided control ($0.713\pm0.004$) and
+two-sided differential control ($0.709\pm0.004$) tied for the highest
+survival probability under our one-standard-deviation rule.
+One-sided differential control ranked last ($0.611\pm0.005$).
+
+The choice depends on the attainable firing rate. Two-sided differential
+control led with a $10\unit{Hz}$ peak. With a $10\unit{Hz}$ carrier
+and a $20\unit{Hz}$ peak, quantized one-sided control reached
+$0.744\pm0.004$ in a separate test after we increased its full-scale
+tilt from $6.0^\circ$ to $7.0^\circ$.
+\end{abstract}
 \newpage
 \section{The lunar cartpole}
 Every $0.20\unit{s}$ the controller selects a force and the plant advances
@@ -606,9 +625,10 @@ for the next interval.
 
 \begin{center}
 \input{tmp/moon_noise.tex}
-\captionof{figure}{Each panel reports how many of 1,000 trials stayed
-within the dashed $\pm16^\circ$ limits for all $60\unit{s}$ with windowed
-readout. Rows give the peak rate per neuron and columns give the total
+\captionof{figure}{Two-sided differential encoding with a windowed decoder.
+Each panel counts how many of 1,000 trials stayed within the dashed
+$\pm16^\circ$ limits for $60\unit{s}$. Rows give the peak rate per
+neuron and columns give the total
 neuron count $2N$. Dots show the first ten trials at $0.20\unit{s}$
 intervals. Orange highlights the first trial.}
 \label{fig:noise}
@@ -819,8 +839,8 @@ when the trial ends.
 
 \begin{center}
 \input{tmp/carrier_grid.tex}
-\captionof{figure}{Each panel gives the number of trials that stayed
-within the dashed $\pm16^\circ$ limits for $60\unit{s}$. Rows specify
+\captionof{figure}{Carrier encoding with a windowed decoder. Each panel counts how many
+of 1,000 trials stayed within $\pm16^\circ$ for $60\unit{s}$. Rows specify
 the carrier frequency and columns the total number of neurons. Dots
 show the first ten trials at $0.20\unit{s}$ intervals. Orange
 highlights the first trial.}
@@ -1058,4 +1078,7 @@ Repeat the search in \path{docs} with \texttt{python3 moon\_encoding.py}.
 \clearpage
 \normalsize
 \input{moon_quantized_sweep.tex}
+\input{moon_correlation.tex}
+\input{moon_exact.tex}
+\input{moon_smoothing.tex}
 \end{document}

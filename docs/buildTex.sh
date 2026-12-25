@@ -79,6 +79,10 @@ if [ "$doc_name" = control_moon_cartpole ]; then
     python3 moon_quantized.py --render
     python3 moon_compare.py
     python3 moon_bits.py
+    python3 moon_correlation.py --render
+    python3 moon_exact.py
+    python3 moon_smoothing.py
+    python3 moon_gain_validation.py --render
 fi
 # Flatten only the source pages used for the report's journal panels.
 # This avoids importing the publisher's malformed PDF layer metadata.
