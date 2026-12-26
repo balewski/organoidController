@@ -1,4 +1,4 @@
-"""Carrier encoding. Run python3 moon_carrier.py to repeat the search and generate TeX."""
+"""Pooled carrier control. Run python3 moon_carrier.py to repeat the search and generate TeX."""
 from array import array
 from concurrent.futures import ThreadPoolExecutor
 from math import degrees, radians, copysign, sqrt

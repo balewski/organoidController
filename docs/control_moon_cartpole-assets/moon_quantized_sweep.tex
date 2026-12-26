@@ -1,6 +1,6 @@
-\section{Quantized one-sided control across nine configurations}
+\section{Quantized carrier control across nine configurations}
 \label{app:four-sweep}
-We use Eq.~\eqref{eq:quantized-feedback} for quantized one-sided control.
+We use Eq.~\eqref{eq:quantized-feedback} for quantized carrier control.
 The smaller force magnitude $G$ sets the four levels.
 Here we repeat the search over 4, 8 and 12 neurons and
 carriers of $5.0$, $10$ and $20\unit{Hz}$. The force scale is shared
@@ -47,7 +47,8 @@ fractions. The orange point marks the selected scale.}
 \captionof{table}{Validation on 1,000 fresh trials per row and decoder.
 The angle, slope, exponent and mean duration refer to the decoder
 that carries the error. The last three columns count successes.
-The two direct decoders have separately tuned scales and thresholds.}
+The two direct decoders have separately tuned scales and thresholds.
+A dash marks the linear map ($\alpha=1.0$), for which $n$ has no effect.}
 \label{tab:qresults}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrrr@{}}
@@ -62,16 +63,16 @@ $f_c$ (Hz)&$N_{\rm tot}$&$E$ (deg)&$\alpha$&$n$&Mean (s)&Stepped&Smooth&Smooth\\
 \end{tabular*}
 \end{center}
 
-With direct thresholds, stepped rates gave $28\%$ mean survival and
-smooth rates gave $48\%$. Carrying the error with smooth rates raised
-survival to $84\%$. These percentages describe the tested designs.
+Across 9,000 trials per decoder, direct thresholds gave \qStepped{}
+survival with stepped rates and \qSmooth{} with smooth rates.
+Carrying the error with smooth rates raised survival to \qCorrected.
 The search does not establish a global optimum.
 
 \newpage
 \subsection{How a four-force controller balances the pole}
 \begin{center}
 \resizebox{0.96\linewidth}{!}{\input{\moonassets/tmp/quantized_grid.tex}}
-\captionof{figure}{Quantized control with error correction.
+\captionof{figure}{Quantized carrier control with error correction.
 Each panel shows ten of the 20 initial states, sampled every
 $0.20\unit{s}$ until failure or $60\unit{s}$. Orange highlights the first shown. The dashed lines
 mark $\pm16^\circ$. The counts include all 50 trials at each
@@ -81,61 +82,62 @@ of the 20 starts. Rows give the baseline rate per neuron.}
 
 \paragraph{Interpreting the grid.}
 Each panel uses its own mapping from Table~\ref{tab:qresults}.
-The left panel in the middle row uses the $6.0^\circ$ mapping of Section~\ref{sec:four}.
+The left panel in the middle row uses the $7.0^\circ$ mapping of Section~\ref{sec:four}.
 The trials span all 20 starts, whereas Figure~\ref{fig:four-timing}
 uses only the highlighted start. Section~\ref{sec:comparison}
-checks the $7.0^\circ$ alternative on independent trials.
+compares pooled and quantized carrier control on matched $10\unit{Hz}$-peak mappings.
 
 Run \texttt{python3 moon\_quantized.py} in the assets directory to repeat the
 search. The \texttt{--render} option reuses the selected parameters
 and reruns validation.
 
 \newpage
-\subsection{Windowed comparison across nine configurations}
-We tested two-sided differential, carrier and quantized one-sided control
-with 50 fresh trials at each of 20 starts, pairing draws across
-methods. All three use $K_P=2Mg$ and $200\unit{ms}$ readout and must keep
-all 300 sampled tilts inside $\pm16^\circ$.
-Section~\ref{sec:five-methods} compares all five controllers with four
-neurons at $10\unit{Hz}$.
+\subsection{Windowed comparison at a 10 Hz peak}
+We compared two-sided differential, pooled carrier and quantized carrier
+control across $N_{\rm tot}=4$, $8$ and $12$ neurons at a matched
+$10\unit{Hz}$ peak firing rate, using 50 fresh trials at each of 20
+starts with paired random draws. All methods use $K_P=2Mg$ and
+$200\unit{ms}$ readout and must keep all 300 sampled tilts inside
+$\pm16^\circ$. Section~\ref{sec:five-methods} compares all five
+controllers with four neurons at this same $10\unit{Hz}$ peak.
 
-\paragraph{Original encoders.}
-Section~4 uses a $1.0\unit{Hz}$ resting rate and labels each channel
-by its peak. The carrier and quantized one-sided controllers label channels
-by their baseline. For example, a $10\unit{Hz}$ label permits a peak
-of $10\unit{Hz}$ in Section~4 and $20\unit{Hz}$ in the other two methods.
+\paragraph{Original encoders at a $10\unit{Hz}$ peak.}
+Section~4 uses a $1.0\unit{Hz}$ resting rate and a $10\unit{Hz}$ peak.
+To match that $10\unit{Hz}$ peak, both carrier controllers operate at
+baseline $f_c=5.0\unit{Hz}$ ($0$ to $10\unit{Hz}$).
 
-
-\paragraph{Matching the firing range.}
-For a second comparison all three methods use the same baseline $f_c$
-and excursion $A=f_c$. In the differential variant, half the neurons receive
+\paragraph{Matching the baseline and range.}
+For a second comparison all three methods use the same baseline
+$f_c=5.0\unit{Hz}$ and excursion $A=5.0\unit{Hz}$ ($0$ to $10\unit{Hz}$).
+In the differential variant, half the neurons receive
 $f_c+Aq_c$ and half receive $f_c-Aq_c$, where $q_c$ is the signed
 modulation fraction from Eq.~\eqref{eq:carrier-map}. Let $d_k$ be the count difference
 $C_{A,k}-C_{B,k}$ for differential control or $C_k-C_{\rm ref}$ for
-carrier control. Both use the same force law.
+pooled carrier control. Both use the same force law.
 \begin{equation}
 \label{eq:matched-range}
  F_{k+1}=\frac{K_P E\,d_k}{N_{\rm tot}h A}.
 \end{equation}
-We tune the same 72 candidate curves separately for each channel.
+We tune the same 72 candidate curves separately for each population size.
 At full modulation one differential group is silent while the other
-fires at $2f_c$. The pooled carrier drives all neurons together.
+fires at $2f_c=10\unit{Hz}$. The pooled carrier drives all neurons together.
 
 \begin{center}
-\captionof{table}{Probability of surviving $60\unit{s}$, reported as
-the estimate $\pm$ one standard error. Each entry
-uses 1,000 trials per channel. The mean weights the nine channels equally.
-The quantized column applies to both comparisons.}
+\captionof{table}{Probability of surviving $60\unit{s}$ at a matched
+$10\unit{Hz}$ peak, reported as the estimate $\pm$ one standard error.
+Each entry uses 1,000 trials per neuron count. The mean weights the
+three population sizes equally. The quantized column applies to both
+comparisons.}
 \label{tab:qcompare}
 \small
-\setlength{\tabcolsep}{2pt}
+\setlength{\tabcolsep}{3pt}
 \renewcommand{\arraystretch}{1.15}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
 \toprule
-\multicolumn{2}{c}{Channel}&\multicolumn{2}{c}{Original mappings}&
-\multicolumn{3}{c}{Matched baseline and range}\\
-\cmidrule(lr){1-2}\cmidrule(lr){3-4}\cmidrule(l){5-7}
-Hz&$N_{\rm tot}$&Two-sided&Carrier&Differential&Carrier&Quantized\\
+&\multicolumn{2}{c}{Original mappings ($10\unit{Hz}$ peak)}&
+\multicolumn{3}{c}{Matched baseline ($5.0\unit{Hz}$) and range}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+$N_{\rm tot}$&Two-sided&Carrier&Differential&Carrier&Quantized\\
 \midrule
 \qcompare
 \bottomrule
@@ -147,14 +149,16 @@ combine the independent variances with equal weights. Methods are
 equivalent when their difference is smaller than one standard error
 of the paired difference.
 
-\paragraph{Survival across all nine configurations.}
-Quantized one-sided control had the highest mean survival in both comparisons.
-With matched firing ranges, differential and carrier encoding were
-equivalent. The four-force controller stores a rounding error and
-limits the requested force, so these results describe the whole
-controller.
+\paragraph{Survival at a matched $10\unit{Hz}$ peak.}
+With matched $5.0\unit{Hz}$ baseline and $0\text{--}10\unit{Hz}$ range,
+quantized carrier control had the highest mean survival ($0.695\pm0.008$),
+outperforming continuous differential ($0.629\pm0.008$) and pooled
+carrier encoding ($0.614\pm0.008$). Across original mappings at the
+same $10\unit{Hz}$ peak, however, two-sided differential control led
+all carrier designs ($0.838\pm0.006$) because its $1.0\unit{Hz}$
+resting rate keeps baseline shot noise far lower near upright.
 
 \paragraph{Choosing the neuron count.}
-At $10\unit{Hz}$ the largest increase for the pooled four-force
-controller came from going from four to eight neurons. At
-$20\unit{Hz}$, eight and twelve neurons were equivalent in this test.
+At a $10\unit{Hz}$ peak ($f_c=5.0\unit{Hz}$), the largest increase for
+quantized carrier control came from going from four to eight neurons
+($0.488$ to $0.758$).

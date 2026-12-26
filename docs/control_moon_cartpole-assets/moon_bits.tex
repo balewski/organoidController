@@ -1,5 +1,5 @@
 \newpage
-\section{Quantized differential control with four force levels}
+\section{Gray-code differential control with four force levels}
 \label{sec:bits}
 \input{\moonassets/tmp/bit_tables.tex}
 The sender rounds the force and transmits two bits. Let $G$ be the
@@ -28,7 +28,7 @@ the quantizer $Q$ from Section~\ref{sec:four}. A bit value $i$ drives
 neuron $S_i$ or $W_i$ in its pair and suppresses its partner.
 \begin{center}
 \input{\moonassets/tmp/bit_raster.tex}
-\captionof{figure}{Quantized differential control with four neurons
+\captionof{figure}{Gray-code differential control with four neurons
 and a $10\unit{Hz}$ peak. (a) Prescribed tilt. (b) Shading marks the
 faster neuron in each pair. Ticks are spikes. (c) Decoded force
 for the next window. Blue marks a correct word and orange a bit error.
@@ -166,27 +166,35 @@ and Gray ordering for larger populations (Section~\ref{sec:bit-window}).
 Let $r_k$ be the stored error at the start of window $k$, with $r_0=0$.
 In bin $j$ the sender forms request $u_{k,j}=u(\theta_{k,j})$ from
 Eq.~\eqref{eq:bit-target} and transmits the word for force $v_{k,j}$.
-We average rounding errors across the $B=200$ bins in each window.
+We average rounding errors across the $N_{\rm bin}=200$ bins in each window.
 \begin{equation}
 \label{eq:bit-feedback}
  v_{k,j}=Q(u_{k,j}+r_k),\qquad
- r_{k+1}=\frac{1}{B}\sum_{j=0}^{B-1}(u_{k,j}+r_k-v_{k,j}).
+ r_{k+1}=\frac{1}{N_{\rm bin}}\sum_{j=0}^{N_{\rm bin}-1}(u_{k,j}+r_k-v_{k,j}).
 \end{equation}
 This rule corrects rounding only. The sender never sees the receiver's
 votes. Even if the transmitted word changes within a window, the
 receiver makes a single decision from the accumulated counts.
 
 \begin{center}
-\captionof{table}{Selected sender parameters. The force can saturate
-before the tilt reaches $E$.}
+\captionof{table}{Selected sender parameters. The $10\unit{Hz}$ search
+settings are kept at $20\unit{Hz}$ ($K_P=2Mg$). At $5.0\unit{Hz}$,
+re-tuning within $\pm20\%$ ($K_P=2.4Mg$, $-20\%$ in $E$, $+20\%$ in
+$\alpha$) offsets bit-error attenuation. The force can saturate before
+the tilt reaches $E$.}
 \label{tab:bit-settings}
-\begin{tabular*}{.88\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\small
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
-Neurons & Copies & $G$ (N) & $E$ (deg) & $\alpha$ & $n$\\
+$f_{\max}$ (Hz) & Neurons & Copies & $K_P$ & $G$ (N) & $E$ (deg) & $\alpha$ & $n$\\
 \midrule
-4 & 1 & 3.0 & 10 & 0.75 & 2\\
-8 & 2 & 2.8 & 10 & 0.50 & 3\\
-12 & 3 & 2.8 & 12 & 0.40 & 2\\
+10, 20 & 4 & 1 & $2Mg$ & 3.0 & 10 & 0.75 & 2\\
+ & 8 & 2 & $2Mg$ & 2.8 & 10 & 0.50 & 3\\
+ & 12 & 3 & $2Mg$ & 2.8 & 12 & 0.40 & 2\\
+\midrule
+5.0 & 4 & 1 & $2.4Mg$ & 3.0 & 8.0 & 0.90 & 2\\
+ & 8 & 2 & $2.4Mg$ & 2.8 & 8.0 & 0.60 & 3\\
+ & 12 & 3 & $2.4Mg$ & 2.8 & 9.6 & 0.48 & 2\\
 \bottomrule
 \end{tabular*}
 \end{center}
@@ -212,15 +220,18 @@ These choices are the best found in the final grid.
 
 \newpage
 \subsection{Windowed control over 60 seconds}
-For each population we keep the sender settings in
-Table~\ref{tab:bit-settings} fixed across rates. This isolates the
-effect of changing the differential drive. At peaks of $5.0$, $10$
-and $20\unit{Hz}$, the suppressed neuron fires at $0.20$, $0.098$
-and $0.047\unit{Hz}$, respectively.
+At $10$ and $20\unit{Hz}$ we use the $10\unit{Hz}$-tuned sender settings
+in Table~\ref{tab:bit-settings} with $K_P=2Mg$. At $5.0\unit{Hz}$, high
+bit-error rates attenuate the mean delivered force, so we apply the
+$\pm20\%$ re-tuned $5.0\unit{Hz}$ settings in Table~\ref{tab:bit-settings},
+raising $60\unit{s}$ survival by 7 to 20 percentage points over keeping
+the $10\unit{Hz}$ settings fixed. At peaks of $5.0$, $10$ and
+$20\unit{Hz}$, the suppressed neuron fires at $0.20$, $0.098$ and
+$0.047\unit{Hz}$, respectively.
 
 \begin{center}
 \input{\moonassets/tmp/bit_paths.tex}
-\captionof{figure}{Quantized differential control with a windowed decoder.
+\captionof{figure}{Gray-code differential control with a windowed decoder.
 Rows give the peak rate per neuron and columns the total neuron count.
 Dots show the first ten trials every $200\unit{ms}$. Orange highlights
 the first trial. Each panel counts how many of 1,000 trials stayed
@@ -267,7 +278,7 @@ Sender and decoder & 4 neurons & 8 neurons & 12 neurons\\
 \end{center}
 
 \begin{center}
-\captionof{table}{Quantized differential control with Gray coding and
+\captionof{table}{Gray-code differential control with
 the weaker magnitude on ties. Each row uses 10,000 trials, equally
 divided among 20 starts. The $10\unit{Hz}$ rows reproduce the final
 row of Table~\ref{tab:bit-rules}. Mean duration is capped at $60\unit{s}$.}

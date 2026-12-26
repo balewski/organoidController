@@ -1,4 +1,4 @@
-"""Pooled four-force sweep and five-controller comparison at 10 Hz. Run after moon_quantized.py --render for the report."""
+"""Quantized carrier sweep and five-controller comparison at 10 Hz. Run after moon_quantized.py --render for the report."""
 from concurrent.futures import ThreadPoolExecutor
 import json
 from math import radians
@@ -11,24 +11,25 @@ from moon_population import H, KP, OUT, START, STEPS, TRIALS, TUNED, TWO_SIDED_K
 from moon_spikes import sig, population_paths
 
 CELL = (10,4)
-NAMES = dict(two='Two-sided differential',one='One-sided differential',pool='Carrier',
-             four='Quantized one-sided',bits='Quantized differential')
+CARRIER_CELL = (5,4)  # f_c = 5.0 Hz gives 0--10 Hz, matching the 10 Hz peak budget.
+NAMES = dict(two='Two-sided differential',one='One-sided differential',pool='Pooled carrier',
+             four='Quantized carrier',bits='Gray-code differential')
 COLORS = dict(two='2858A0',one='80518A',pool='007C82',four='BF4D13',bits='9D205D')
-SPEC = json.loads(q.CHOICES.read_text())[str(CELL)]['carry']
+SPEC = json.loads(q.CHOICES.read_text())[str(CARRIER_CELL)]['carry']
 EDGE, SLOPE, POWER, UNIT, _ = SPEC
-CARRIER = SELECTED[10][:3]
-assert SPEC == [6,.5,3,5.,0] and CARRIER == (7,.5,3)
+CARRIER = SELECTED[5][:3]
+assert SPEC == [8,1.,2,5.,0] and CARRIER == (7,.6,2)
 TESTS = 10000
 
 
-# The focused study reuses the 10 Hz, four-neuron trials.
-POOLED = {cell:('four' if cell==CELL else str(cell)) for cell in q.CELLS}
+# The focused study reuses the 10 Hz-peak (f_c = 5.0 Hz), four-neuron trials.
+POOLED = {cell:('four' if cell==CARRIER_CELL else str(cell)) for cell in q.CELLS}
 
 
 def simulate():
     specs = dict(two=('original',(*TUNED,0,0)),one=('original',(*one.SELECTED,0,0)),
                  pool=('carrier',(*CARRIER,0,0)),four=('carry',SPEC),
-                 poolSix=('carrier',(*SPEC[:3],0,0)),fourSeven=('carry',(*CARRIER,UNIT,0)))
+                 poolEight=('carrier',(*SPEC[:3],0,0)),fourSeven=('carry',(*CARRIER,UNIT,0)))
     other = one.channel(10,one.SELECTED)
     def task(job):
         group,key = job
@@ -41,7 +42,8 @@ def simulate():
             return bits.run(1,[bits.SELECTED[1]],runs,seed,starts,max(1,traces),peak)
         # Keep an original-gain reference for the paired comparison and Appendix E.
         method,spec = specs['two' if key=='originalGain' else key]
-        return q.run(CELL,method,spec,runs,seed,starts,traces,
+        cell = CARRIER_CELL if key in ('pool','four','poolEight','fourSeven') else CELL
+        return q.run(cell,method,spec,runs,seed,starts,traces,
                      paired_table=other if key=='one' else None,
                      gain=TWO_SIDED_KP if key=='two' else KP)
     mirror = tuple(-x for x in START)
@@ -50,7 +52,7 @@ def simulate():
                 mirror=(TRIALS,15300000,[mirror],10))
     sets['check'] = (TESTS,15400000,q.STARTS,0)
     jobs = [(group,key) for group in sets for key in (specs if group=='check' else NAMES)]
-    jobs += [('all','poolSix'),('all','fourSeven')]
+    jobs += [('all','poolEight'),('all','fourSeven')]
     jobs += [(group,'originalGain') for group in ('all','window')]
     results = {s:{} for s in sets}
     with ThreadPoolExecutor(5) as pool:
@@ -59,15 +61,15 @@ def simulate():
             print(s,k,row['passes'],round(row['seconds'],3))
         choices = json.loads(q.CHOICES.read_text())
         extra = {(group,key):pool.submit(q.run,cell,'carry',choices[str(cell)]['carry'],*sets[group])
-                 for cell,key in POOLED.items() if cell!=CELL for group in ('all','window')}
+                 for cell,key in POOLED.items() if cell!=CARRIER_CELL for group in ('all','window')}
         for (group,key),job in extra.items():
             results[group][key] = job.result()
             print(group,key,results[group][key]['passes'])
-    for a,b in [('four','pool'),('four','poolSix'),('fourSeven','pool'),('poolSix','pool'),
-                ('four','fourSeven'),('four','two'),('two','pool'),('two','one')]:
+    for a,b in [('four','pool'),('four','poolEight'),('fourSeven','pool'),('poolEight','pool'),
+                ('four','fourSeven'),('two','four'),('two','one'),('two','pool')]:
         print(a,b,q.estimate([results['all']],a,b))
-    for k in ('four','two','pool'):
-        print('check vs',k,q.estimate([results['check']],'fourSeven',k))
+    for k in ('fourSeven','two','pool','poolEight'):
+        print('check four vs',k,q.estimate([results['check']],'four',k))
     (OUT/'four_neuron_cases.json').write_text(json.dumps(results))
     return results
 
@@ -153,7 +155,9 @@ def angle_insets(window,cases):
 \filldraw[fill=white,draw=black!20,rounded corners=3bp] (4,6) rectangle (241,106);
 \node[rotate=90] at (11,56) {Tilt $\theta$ (deg)};
 \node at (134,13) {Time (s)};''']
-    for x,key,rank in [(34,'two','Best'),(139,'one','Worst')]:
+    best = max(NAMES,key=lambda k:cases[k]['passes'])
+    worst = min(NAMES,key=lambda k:cases[k]['passes'])
+    for x,key,rank in [(34,best,'Best'),(139,worst,'Worst')]:
         score=q.probability_cell([cases],key)
         parts.append(r'''\begin{scope}[xshift=%dbp,yshift=28bp]
 \node[font=\scriptsize\bfseries,text=%s] at (48,71) {%s};
@@ -164,7 +168,7 @@ def angle_insets(window,cases):
 \draw[black!55,densely dashed] (0,3)--++(96,0) (0,51)--++(96,0);
 \draw[black!30] (0,27)--++(96,0);
 \draw[black!25] (0,0) rectangle (96,54);'''%(x,key,NAMES[key],key,rank,score))
-        if key=='two':
+        if key==best:
             parts.append(r'\foreach \v in {-16,0,16}{\node[left,inner sep=1pt] at (0,{27+1.5*\v}) {$\v$};}')
         rgb=[int(COLORS[key][i:i+2],16)/255 for i in (0,2,4)]
         ink=' '.join('%.3f'%(0.48+0.52*v) for v in rgb)+' RG .36 w'
@@ -179,7 +183,7 @@ def draw_survival(cases,window):
 \foreach \t in {0,10,20,30,40,50,60}{
  \draw[black!15] ({6.2*\t},0)--++(0,160);
  \node[below] at ({6.2*\t},0) {\t};}
-\foreach \y/\v in {0/0.60,40/0.70,80/0.80,120/0.90,160/1.00}{
+\foreach \y/\v in {0/0.40,40/0.55,80/0.70,120/0.85,160/1.00}{
  \draw[black!15] (0,\y)--++(372,0);
  \node[left] at (0,\y) {$\v$};}
 \node[rotate=90] at (-39,80) {Fraction still inside cone};
@@ -201,7 +205,7 @@ def draw_survival(cases,window):
             if losses[k]:
                 path.append((x,path[-1][1]))
             alive-=losses[k]
-            path.append((x,400*(alive/case['trials']-.60)))
+            path.append((x,160*(alive/case['trials']-.40)/.60))
         assert alive==case['passes'] and path[-1][1]>=0
         parts.append(curve(path,key+','+style+',line width=1.15pt'))
     parts.extend(angle_insets(window,cases))
@@ -225,7 +229,7 @@ def render(results):
     with (OUT/'four_tables.tex').open('w') as f:
         first=results['all']
         macro('pooledSizes',[[sig(fc) if n==4 else '',str(n),sig(first[key]['spec'][0]),
-                              sig(first[key]['spec'][1]),str(first[key]['spec'][2]),str(round(n*H*fc)),
+                              sig(first[key]['spec'][1]),q.exponent_cell(first[key]['spec']),str(round(n*H*fc)),
                               format(first[key]['passes'],','),sig(first[key]['seconds']),
                               q.probability_cell([first],key)] for (fc,n),key in POOLED.items()])
         macro('fourTiming',[[name]+[str(results[s][key]['passes']) for s in ('window','mirror')]
@@ -233,13 +237,22 @@ def render(results):
         check=results['check']
         macro('fourScores',[[name,format(first[k]['passes'],','),sig(first[k]['seconds']),
                              q.probability_cell([first],k)] for k,name in NAMES.items()])
-        macro('fourMatch',[[edge,q.probability_cell([check],x),q.probability_cell([check],y),
-                            r'$%.3f\pm%.3f$'%q.estimate([check],y,x)]
-                           for edge,x,y in [('6.0','poolSix','four'),('7.0','pool','fourSeven')]])
+        print(r'\def\checkBaseline{%s}'%q.probability_cell([check],'two'),file=f)
+        print(r'\def\checkQuant{%s}'%q.probability_cell([check],'four'),file=f)
+        print(r'\def\checkPool{%s}'%q.probability_cell([check],'pool'),file=f)
+        gap,se = q.estimate([check],'four','pool')
+        print(r'\def\checkQuantOverPool{$%.3f\pm%.3f$}'%(gap,se),file=f)
+        macro('fourMatch',[[label,q.probability_cell([check],x),q.probability_cell([check],y),
+                            r'$%.3f\pm%.3f$'%q.estimate([check],y,x),
+                            r'$%.3f\pm%.3f$'%q.estimate([check],y,'two')]
+                           for label,x,y in [(r'$7.0^\circ$, quad.','pool','fourSeven'),
+                                             (r'$8.0^\circ$, linear','poolEight','four')]])
         print(r'\def\originalGainScore{%s}'%q.probability_cell([first],'originalGain'),file=f)
-        for name,series,x,y in [('twoOverFour',first,'two','four'),('gainChange',first,'two','originalGain'),
+        for name,series,x,y in [('twoOverFour',first,'two','four'),('twoOverOne',first,'two','one'),
+                                ('fourOverPool',first,'four','pool'),
+                                ('gainChange',first,'two','originalGain'),
                                 ('sameGainGap',first,'originalGain','one'),
-                                ('vsSix',check,'fourSeven','four')]:
+                                ('eightOverSeven',check,'four','fourSeven')]:
             print(r'\def\%s{$%.3f\pm%.3f$}'%((name,)+q.estimate([series],x,y)),file=f)
 
 

@@ -40,6 +40,7 @@ $f_{\max}$ (Hz) & Neurons & Step (deg) & Mean (s) & Survivors\\
 \bottomrule
 \end{tabular*}}
 \begin{document}
+\input{\moonassets/tmp/four_tables.tex}
 \maketitle
 \thispagestyle{empty}
 \begin{center}
@@ -71,17 +72,18 @@ growing oscillations. Adding derivative feedback damped them. We then
 simulated five controllers that read spike counts every $200\unit{ms}$.
 A trial passed if the tilt stayed within $\pm16^\circ$ for $60\unit{s}$.
 
-With four neurons and a $10\unit{Hz}$ target, we ran 10,000 trials
-per controller across 20 starts. Uncertainties are standard errors. Two-sided differential
-control led ($0.742\pm0.004$) with a $10\unit{Hz}$ peak, a proportional
-gain of $30\unit{N/rad}$ and no smoothing. Quantized one-sided control
-ranked second ($0.713\pm0.004$). One-sided differential control ranked
-last ($0.611\pm0.005$).
+With four neurons and a $10\unit{Hz}$ peak rate for every controller
+($f_c=5.0\unit{Hz}$ for both carrier designs), we ran 10,000 trials
+per controller across 20 starts. Uncertainties are standard errors.
+Two-sided differential control led ($0.742\pm0.004$; $K_P=30\unit{N/rad}$,
+no smoothing), ahead of Gray-code differential ($0.685\pm0.005$) and
+one-sided differential ($0.611\pm0.005$).
 
-In a separate test, increasing the full-scale tilt of quantized
-one-sided control from $6.0^\circ$ to $7.0^\circ$ brought it level
-with two-sided differential control within one standard error of
-the paired difference. This pooled design requires a $20\unit{Hz}$ peak.
+At the same $10\unit{Hz}$ peak, quantized carrier control scored
+$0.488\pm0.005$ and pooled carrier ranked last ($0.440\pm0.005$).
+Error carrying raised carrier survival by $0.074\text{--}0.076$ on
+matched mappings, but low upright firing ($1.0$ vs.\ $5.0\unit{Hz}$)
+favored differential control.
 \end{abstract}
 \newpage
 \section{The lunar cartpole}
@@ -569,13 +571,14 @@ probabilities $p_A$ and $p_B$ of neurons in A and B.
 
 \paragraph{Calibration for a finite window.}
 Let $m(p)$ be the expected count from one initially ready neuron at
-constant $p$. Index the $B=h/\Delta=200$ bins by $j=0,\ldots,B-1$.
+constant $p$. Each window has $N_{\rm bin}=h/\Delta=200$ bins,
+indexed by $j=0,\ldots,N_{\rm bin}-1$.
 Let $\pi_j$ be the probability of a spike in bin $j$, with $\pi_j=0$
 for $j<0$. At most one of the preceding three bins can contain a spike.
 \begin{equation}
  \label{eq:mean-count}
  \pi_j=p(1-\pi_{j-1}-\pi_{j-2}-\pi_{j-3}),\qquad
- m(p)=\sum_{j=0}^{B-1}\pi_j .
+ m(p)=\sum_{j=0}^{N_{\rm bin}-1}\pi_j .
 \end{equation}
 The expected difference per pair is
 $D(\lambda)=m(p_0 e^\lambda)-m(p_0 e^{-\lambda})$, with $D_{\max}=D(b)$.
@@ -681,7 +684,7 @@ The simulations and plots are in \path{moon_population.py} and
 \input{\moonassets/moon_one_sided.tex}
 \newpage
 \setlength{\topsep}{3pt}
-\section{Carrier control}
+\section{Pooled carrier control}
 \label{sec:carrier}
 \input{\moonassets/tmp/carrier_tables.tex}
 All $N_{\rm tot}$ neurons share one firing rate. Let $f_c$ be the
@@ -710,7 +713,7 @@ fraction $q_c$ and hence the rate $f(\theta)$ per neuron.
 \end{equation}
 \begin{center}
 \input{\moonassets/tmp/carrier_raster.tex}
-\captionof{figure}{Carrier control with four neurons at $f_c=10\unit{Hz}$.
+\captionof{figure}{Pooled carrier control with four neurons at $f_c=10\unit{Hz}$.
 (a) Prescribed tilt. (b) Shared rate and independent spikes.
 (c) Decoded signal every $200\unit{ms}$. The upright count is eight.
 One extra spike raises the signal by $0.88^\circ$.}
@@ -821,7 +824,7 @@ when the trial ends.
 
 \begin{center}
 \input{\moonassets/tmp/carrier_grid.tex}
-\captionof{figure}{Carrier control with a windowed decoder. Each panel counts how many
+\captionof{figure}{Pooled carrier control with a windowed decoder. Each panel counts how many
 of 1,000 trials stayed within $\pm16^\circ$ for $60\unit{s}$. Rows specify
 the carrier frequency and columns the total number of neurons. Dots
 show the first ten trials at $0.20\unit{s}$ intervals. Orange

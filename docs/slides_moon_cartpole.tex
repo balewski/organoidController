@@ -1,0 +1,514 @@
+% Build with docs/buildTex.sh 6 (no simulations triggered; reuses control_moon_cartpole-assets/tmp/).
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{helvet,adjustbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\moonassets}{control_moon_cartpole-assets}
+\graphicspath{{slides_moon_cartpole-assets/}{control_moon_cartpole-assets/}}
+
+% Visual style matching ~/shared_volumes/quantumMind/slides/template3.tex
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=5mm,text margin right=5mm}
+\definecolor{banner}{HTML}{CFE2F3}
+\newcommand{\Presenter}{Jan Balewski}
+\newcommand{\TalkTag}{Moon Cartpole 2026}
+
+% Map template2's 720 x 405 coordinates onto Beamer's 160 x 90 mm page.
+\tikzset{page layout/.style={remember picture,overlay,inner sep=0pt,
+  outer sep=0pt,x=0.222222mm,y=-0.222222mm,shift={(current page.north west)}}}
+\setbeamertemplate{frametitle}{%
+  \begin{tikzpicture}[page layout]
+    \fill[banner] (19,7) rectangle (689,54);
+    \node[font=\LARGE,text=black] at (354,31)
+      {\adjustbox{max width=141mm}{\insertframetitle}};
+  \end{tikzpicture}\vspace{9mm}}
+\setbeamertemplate{footline}{%
+  \begin{tikzpicture}[page layout,font=\fontsize{6.4}{7}\selectfont,text=black]
+    \node at (96,392) {\includegraphics[width=42.67mm]{labs}};
+    \node at (285,394) {\Presenter};
+    \node at (425,394) {\TalkTag};
+    \node[font=\fontsize{7.6}{8}\selectfont] at (555,394) {\insertframenumber};
+    \node at (660,393) {\includegraphics[width=26.67mm]{doe}};
+  \end{tikzpicture}\vspace{5mm}}
+\setbeamertemplate{itemize item}{\small$\bullet$}
+\setbeamertemplate{itemize subitem}{\tiny$\bullet$}
+\setbeamerfont{block title}{size=\small,series=\bfseries}
+\setbeamercolor{structure}{fg=black}
+\setbeamercolor{block title}{fg=black,bg=banner!55}
+\setbeamercolor{block body}{fg=black,bg=white}
+
+% Accent palette (matching template3.tex & report figures)
+\definecolor{navy}{RGB}{18,53,104}
+\definecolor{tealaccent}{HTML}{007C82}
+\definecolor{mwpmgreen}{RGB}{45,143,78}
+\definecolor{boostred}{HTML}{BF4D13}
+\definecolor{crimson}{HTML}{9D205D}
+\definecolor{softblue}{RGB}{232,240,252}
+\definecolor{softgreen}{RGB}{232,246,236}
+\definecolor{softred}{RGB}{252,238,232}
+\definecolor{softorange}{RGB}{254,243,224}
+\definecolor{softviolet}{RGB}{240,234,250}
+\definecolor{softgray}{RGB}{242,242,244}
+
+\title{Controlling the Moon Cartpole\\with Four Spiking Neurons}
+\author{PI \Presenter}
+\institute{NERSC, Lawrence Berkeley National Laboratory}
+\date{December 2026}
+
+\begin{document}
+\input{\moonassets/tmp/four_tables.tex}
+\input{\moonassets/tmp/quantized_tables.tex}
+\input{\moonassets/tmp/bit_tables.tex}
+
+%==============================================================================
+% SLIDE 1: Title Slide (template3 branding over NERSC building photo)
+%==============================================================================
+\newsavebox{\titlecard}
+\begin{lrbox}{\titlecard}
+  \begin{tikzpicture}[font=\footnotesize,>=Stealth]
+    \node[inner sep=0] (img) at (0,0)
+      {\includegraphics[height=32mm]{moon_cartpole.png}};
+    \node[draw=navy!80,fill=softblue,rounded corners=3pt,thick,
+          minimum width=25mm,minimum height=11mm,align=center,
+          right=6mm of img,yshift=7mm] (enc)
+      {\textbf{4 Spiking Neurons}\\$1\unit{ms}$ bins, $4\unit{ms}$ refr.\\$10\unit{Hz}$ peak rate};
+    \node[draw=tealaccent,fill=softgreen,rounded corners=3pt,thick,
+          minimum width=25mm,minimum height=11mm,align=center,
+          right=6mm of enc] (dec)
+      {\textbf{200\,ms Readout}\\5 updates/s\\No velocity sensor};
+    \node[draw=boostred,fill=softred,rounded corners=3pt,thick,
+          minimum width=56mm,minimum height=9.5mm,align=center,
+          below=5mm of $(enc.south)!0.5!(dec.south)$] (goal)
+      {\textbf{5 Controller Laws Compared}\\[1pt]
+       Keep $18\unit{m}$ lunar pole within $\pm16^\circ$ for $60\unit{s}$};
+    \draw[->,thick,navy] (img.east |- enc.west) -- (enc.west);
+    \draw[->,thick,navy] (enc.east) -- (dec.west);
+    \draw[->,thick,boostred] (dec.south) -- (dec.south |- goal.north);
+    \draw[->,thick,boostred] (goal.west) -| ($(img.east)+(2.5mm,-6mm)$) -- ($(img.east)+(0,-6mm)$);
+  \end{tikzpicture}
+\end{lrbox}
+
+\begin{frame}[plain]
+  \begin{tikzpicture}[page layout]
+    \node at (360,202.5) {\includegraphics[width=\paperwidth,height=\paperheight]{building}};
+    \fill[black,opacity=.34] (0,0) rectangle (720,405);
+    \node[fill=white,inner sep=4pt,rounded corners=2pt] at (360,210) {\usebox{\titlecard}};
+    \node at (655,385) {\includegraphics[width=26.9mm]{nersc}};
+    \begin{scope}[text=white]
+      \node[align=center,font=\fontsize{20}{24}\selectfont\bfseries] at (360,68) {\inserttitle};
+      \node[anchor=east,align=right,font=\fontsize{11}{14}\selectfont] at (700,327)
+        {\insertauthor\\\insertinstitute\\Berkeley, CA 94720, USA};
+      \node[anchor=west,align=left,font=\scriptsize] at (20,382)
+        {Leveraging Frontier Labs AIs\\Intelligence level: December 2026};
+    \end{scope}
+  \end{tikzpicture}
+\end{frame}
+
+%==============================================================================
+% SLIDE 2: Motivation & The Lunar Cartpole Plant (~1 min)
+%==============================================================================
+\begin{frame}{Motivation: Can 5 Updates/s Balance a Pole via 4 Neurons?}
+  \vspace{-0.4em}
+  \begin{columns}[T]
+    \begin{column}{0.43\textwidth}
+      \centering
+      \begin{tikzpicture}
+        \node[inner sep=0,anchor=south west] (cover)
+          {\includegraphics[width=0.92\linewidth]{moon_cartpole.png}};
+        \begin{scope}[shift={(cover.south west)},x={(cover.south east)},y={(cover.north west)}]
+          \node[black,font=\scriptsize\bfseries,fill=white,fill opacity=.9,text opacity=1,
+                rounded corners=2pt,inner sep=2pt] at (.19,.24) {$g_{\mathrm{Moon}}=1.6\unit{m/s^2}$};
+          \draw[white,line width=.8pt,dash pattern=on 3pt off 2.5pt] (.453,.292) -- (.453,.939);
+          \draw[white,line width=.9pt,-latex] (.453,.686) arc[start angle=90,end angle=80.8,radius=.417];
+          \node[white,font=\small\bfseries] at (.495,.738) {$\theta$};
+          \draw[white,latex-latex,line width=.8pt] (.62,.269) -- (.72,.89)
+            node[midway,right=2pt,font=\scriptsize\bfseries] {$18\unit{m}$};
+          \draw[black,line width=1pt,-latex,preaction={draw=white,line width=2pt}]
+            (.577,.194) -- (.762,.194) node[right,font=\scriptsize\bfseries,fill=white,inner sep=1pt] {$x$};
+        \end{scope}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.55\textwidth}
+      \begin{block}{Why the Moon ($g=1.6\unit{m/s^2}$) and $l=18\unit{m}$?}
+        \footnotesize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item Cortical organoid interfaces (Robbins et al., 2026) read spike counts every \textbf{200\,ms} (5 force updates/s).
+          \item Choosing $l=18\unit{m}$ on the Moon sets upright growth time $1/\omega_p = 3.2\unit{s}$ (\textbf{16 read windows}) and hanging period $20\unit{s}$ (\textbf{100 windows}).
+          \item Slow enough for 4 noisy spiking neurons, fast enough that uncontrolled tilt exits $\pm16^\circ$ in $\sim12\unit{s}$ from $1^\circ$.
+        \end{itemize}
+      \end{block}
+      \vspace{0.3em}
+      \begin{block}{Standard Episode Rules (Explicit Euler, $h=0.20\unit{s}$)}
+        \resizebox{\linewidth}{!}{%
+        \scriptsize
+        \renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}llll@{}}
+          Cart / tip mass: & $10\unit{kg}$ / $1.0\unit{kg}$ &
+          Trial length: & $T=60\unit{s}$ (300 steps)\\
+          Tilt limit: & $|\theta|\le 16^\circ$ ($0.28\unit{rad}$) &
+          Critical gain: & $K_{\rm crit}=Mg\approx18\unit{N/rad}$\\
+          Initial states: & \multicolumn{3}{@{}l}{20 starts, $\theta_0\in[-5^\circ,+5^\circ]$, $\dot\theta_0\sim\mathcal{U}(\pm0.005\unit{rad/s})$}
+        \end{tabular}}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+% SLIDE 3: Exact-Tilt Benchmarks: PD vs P Control (~1 min)
+%==============================================================================
+\begin{frame}{Exact-Tilt Benchmarks: PD Damps, Pure P Spirals Slowly}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \textbf{\small PD Control ($K_P\approx120$, $K_D\approx220$)}\\[2pt]
+      \resizebox{\linewidth}{!}{\input{\moonassets/tmp/moon_pd.tex}}
+      \vspace{-0.2em}
+      \begin{block}{Discrete LQR Benchmark (No Spike Noise)}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1.5pt}
+          \item All 20 starts settle inside $\pm0.10^\circ$ by \textbf{7.4\,s}; peak force $11\unit{N}$.
+          \item Force reverses before upright to brake angular velocity $\dot\theta$.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \textbf{\small Proportional Control ($K_P=2Mg\approx35\unit{N/rad}$)}\\[2pt]
+      \resizebox{\linewidth}{!}{\input{\moonassets/tmp/moon_p.tex}}
+      \vspace{-0.2em}
+      \begin{block}{Pure P Control (Angle Only, No Velocity Sensor)}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1.5pt}
+          \item Loops every $T_{\rm loop}\approx20\unit{s}$; Euler amplitude grows by $r^{300}\approx1.8\times$.
+          \item Still passes \textbf{20/20 trials} over $60\unit{s}$ for every integer $K_P\in[18,55]\unit{N/rad}$ (max tilt $8.6^\circ$, peak $5.3\unit{N}$).
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+% SLIDE 4: Spiking Channel & Five Controller Architectures (~1 min)
+%==============================================================================
+\begin{frame}{Spiking Channel \& Five Controllers (4 Neurons, 10\,Hz Peak)}
+  \vspace{-0.4em}
+  \begin{center}
+  \resizebox{0.97\linewidth}{!}{%
+  \begin{tikzpicture}[font=\scriptsize,>=Stealth,
+    b1/.style={draw=navy,fill=softblue,rounded corners=3pt,thick,minimum width=3.5cm,minimum height=1.0cm,align=center},
+    b2/.style={draw=tealaccent,fill=softgreen,rounded corners=3pt,thick,minimum width=3.9cm,minimum height=1.0cm,align=center},
+    b3/.style={draw=boostred,fill=softred,rounded corners=3pt,thick,minimum width=3.6cm,minimum height=1.0cm,align=center},
+    b4/.style={draw=crimson,fill=softviolet,rounded corners=3pt,thick,minimum width=3.3cm,minimum height=1.0cm,align=center}]
+    \node[b1] (n1) at (0,0) {\textbf{Moving Pole}\\$\theta_{k,j}=\theta_k+j\Delta\dot\theta_k$\\every $\Delta=1.0\unit{ms}$};
+    \node[b2] (n2) at (4.5,0) {\textbf{4 Spiking Neurons}\\Bernoulli draw per $1\unit{ms}$ bin\\$4.0\unit{ms}$ refr., \textbf{10\,Hz peak}};
+    \node[b3] (n3) at (9.0,0) {\textbf{Windowed Readout}\\Sum spikes over $h=200\unit{ms}$\\sets $F_{k+1}$ for \emph{next} window};
+    \node[b4] (n4) at (13.2,0) {\textbf{60\,s Survival FOM}\\All 300 updates\\inside $\pm16^\circ$};
+    \draw[->,thick,navy] (n1)--(n2);
+    \draw[->,thick,navy] (n2)--(n3);
+    \draw[->,thick,navy] (n3)--(n4);
+  \end{tikzpicture}}
+  \end{center}
+  \vspace{-0.2em}
+  \begin{center}
+    \resizebox{\linewidth}{!}{%
+    \scriptsize
+    \renewcommand{\arraystretch}{1.22}
+    \setlength{\tabcolsep}{4.5pt}
+    \begin{tabular}{@{}lrrrrrl@{}}
+      \toprule
+      \textbf{Controller (4 neurons, matched 10\,Hz peak)} & \textbf{Peak} & $\boldsymbol{E}$ & \textbf{Readout} & \textbf{Step} & \textbf{Force (N)} & \textbf{Key Idea}\\
+      \midrule
+      \textcolor{navy}{\textbf{1. Two-sided differential}} & 10\,Hz & $10^\circ$ & $C_A-C_B$ & $2.5^\circ$ & Continuous ($K_P=30$) & Push--pull above \& below $1\unit{Hz}$\\
+      \textcolor{violet!80!black}{\textbf{2. One-sided differential}} & 10\,Hz & $8.0^\circ$ & $C_A-C_B$ & $2.2^\circ$ & Continuous ($2Mg$) & Drive 1 group only (no suppression)\\
+      \textcolor{tealaccent}{\textbf{3. Pooled carrier ($f_c=5\unit{Hz}$)}} & 10\,Hz & $7.0^\circ$ & $C-4$ & $1.8^\circ$ & Continuous ($2Mg$) & All 4 share $0\text{--}10\unit{Hz}$ carrier\\
+      \textcolor{boostred}{\textbf{4. Quantized carrier ($f_c=5\unit{Hz}$)}} & 10\,Hz & $8.0^\circ$ & $C-4$ & $2.0^\circ$ & $\pm5.0,\ \pm10$ & Receiver 4-level $\Delta\Sigma$ error carry\\
+      \textcolor{crimson}{\textbf{5. Gray-code differential}} & 10\,Hz & $10^\circ$ & $\hat S,\hat W$ & --- & $\pm3.0,\ \pm6.0$ & Sender $\Delta\Sigma$ + 2-bit Gray pairs\\
+      \bottomrule
+    \end{tabular}}
+  \end{center}
+  \vspace{0.1em}
+  {\scriptsize\textbf{Strict apples-to-apples budget:} Every controller uses \textbf{4 neurons} and never exceeds \textbf{10\,Hz per neuron} ($f_c=5.0\unit{Hz}\Rightarrow 0\text{--}10\unit{Hz}$ for both carrier controllers; $1.0\unit{Hz}$ rest $\to 10\unit{Hz}$ peak for the three differential controllers).}
+\end{frame}
+
+%==============================================================================
+% SLIDE 5: Analog Differential Encoders (Two-Sided vs One-Sided) (~1 min)
+%==============================================================================
+\begin{frame}{Analog Differential Encoders: Two-Sided vs.\ One-Sided}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \centering
+      \textbf{\scriptsize Two-sided differential (push--pull around $f_0=1\unit{Hz}$)}\\[1pt]
+      \resizebox{0.84\linewidth}{!}{\input{\moonassets/tmp/moon_timeline.tex}}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \centering
+      \textbf{\scriptsize One-sided differential (active group $\ge1\unit{Hz}$, no suppression)}\\[1pt]
+      \resizebox{0.84\linewidth}{!}{\input{\moonassets/tmp/one_sided_timeline.tex}}
+    \end{column}
+  \end{columns}
+  \vspace{-0.2em}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Why Nonlinear Saturation ($E < 16^\circ$) Helps}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item Mapping $q=\alpha z + (1-\alpha)z^2$ ($z=\min(|\theta|/E,1)$) softens response near upright and shrinks force-per-spike noise.
+          \item With 4 neurons at $10\unit{Hz}$ peak, nonlinear saturation ($E=10^\circ,\ \alpha=0.60$) lifts survival from $48\%$ (linear to $16^\circ$) to \textbf{70\%} at $2Mg$ and \textbf{74.2\%} at $K_P=30$.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{block}{Cost of Avoiding Suppression Below Rest}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1pt}
+          \item One-sided holds the inactive group at $1\unit{Hz}$, adding resting count noise and requiring $E=8.0^\circ,\ \alpha=0.35$.
+          \item At $K_P=2Mg$ (4n, $10\unit{Hz}$ peak), suppression adds \textbf{+9.8\,pp}; with $K_P=30$ for two-sided, the gap widens to \textbf{+13.1\,pp} ($0.742$ vs.\ $0.611$).
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+% SLIDE 6: Pooled & Quantized Carrier (4 Neurons, 10 Hz Peak) (~1 min)
+%==============================================================================
+\begin{frame}{Pooled \& Quantized Carrier: Carrying Error Helps, Carrier Noise Hurts}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.51\textwidth}
+      \centering
+      \textbf{\scriptsize Quantized carrier mechanism (illustrative ramp; $C_{\rm ref}=4$ at $10\unit{Hz}$ peak)}\\[1pt]
+      \resizebox{0.84\linewidth}{!}{\input{\moonassets/tmp/quantized_raster.tex}}
+      \vspace{-0.2em}
+      \begin{block}{4 Neurons at 10\,Hz Peak ($f_c=5.0\unit{Hz}$, $C_{\rm ref}=4$)}
+        \scriptsize
+        Direct 4-level thresholds: \textbf{14\%} (stepped) / \textbf{24\%} (smooth) $\longrightarrow$ \textbf{Error-carrying: 48.8\%} (\textbf{+7.4 to +7.6\,pp} over continuous pooled carrier on matched $10\unit{Hz}$-peak rate mappings).
+      \end{block}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Receiver Error-Carrying ($\Delta\Sigma$) Law}
+        \scriptsize
+        All 4 neurons share $f(\theta)=f_c(1+q_c)\in[0,2f_c]$; pool count $C_k$ gives $u_k=\mathrm{clip}(K_P y_k,\pm2G)$:
+        \vspace{-0.3em}
+        \[
+          F_{k+1}=Q(u_k+r_k)\in\{\pm G,\pm2G\},\quad r_{k+1}=u_k+r_k-F_{k+1}
+        \]
+        \vspace{-0.9em}
+
+        Bounds cumulative mean force error by $G/m$ with \emph{no velocity sensor}. At $10\unit{Hz}$ peak ($f_c=5.0\unit{Hz}$), upright noise ($C_{\rm ref}=4$) still limits survival below differential designs.
+      \end{block}
+      \vspace{0.15em}
+      \centering
+      \resizebox{0.95\linewidth}{!}{\input{\moonassets/tmp/four_force_trace.tex}}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+% SLIDE 7: Gray-Code Differential (4 Neurons, 10 Hz Peak) (~1 min)
+%==============================================================================
+\begin{frame}{Gray-Code Differential: 2-Bit Digital Control (4 Neurons, 10\,Hz Peak)}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.53\textwidth}
+      \centering
+      \textbf{\scriptsize 4 neurons ($10\unit{Hz}$ peak): Sign pair $(S_0,S_1)$ + Magnitude pair $(W_0,W_1)$}\\[1pt]
+      \resizebox{0.95\linewidth}{!}{\input{\moonassets/tmp/bit_raster.tex}}
+    \end{column}
+    \begin{column}{0.45\textwidth}
+      \begin{block}{Sender $\Delta\Sigma$ + 2-Bit Gray Encoding}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{Sender} rounds force with carried error ($r_k$) into 2 bits: Gray words \texttt{00, 01, 11, 10} $\to$ $-6,-3,+3,+6\unit{N}$ ($G=3.0\unit{N}$).
+          \item Each bit uses a push--pull pair firing only at \textbf{10\,Hz} or \textbf{0.098\,Hz} — no intermediate graded rates needed!
+          \item Dedicated sign bit $S$ and magnitude bit $W$; \textbf{weak-on-ties} picks $\pm3\unit{N}$ when a pair ties ($12.9\%$ tie probability per window).
+        \end{itemize}
+      \end{block}
+      \vspace{0.2em}
+      \begin{block}{Word Assignment Matters (4 Neurons, 10\,Hz Peak)}
+        \scriptsize
+        \renewcommand{\arraystretch}{1.12}
+        \begin{tabular}{@{}lr@{}}
+          \textbf{Gray, weak on ties} & \textbf{0.685 $\pm$ 0.005}\\
+          Gray, fair ties & 0.620 $\pm$ 0.005\\
+          Binary, fair ties & 0.498 $\pm$ 0.005\\
+          Parity, fair ties / Direct threshold & 0.292 / 0.256
+        \end{tabular}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+% SLIDE 8: Head-to-Head Comparison of All 5 Controllers (~1.5 min)
+%==============================================================================
+\begin{frame}{Head-to-Head: Five Controllers with 4 Neurons at 10\,Hz Peak}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.54\textwidth}
+      \centering
+      \resizebox{\linewidth}{!}{\input{\moonassets/tmp/four_survival.tex}}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \begin{block}{10,000 Trials Across 20 Starts (Table 24)}
+        \scriptsize
+        \renewcommand{\arraystretch}{1.18}
+        \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{@{}lrr@{}}
+          \toprule
+          \textbf{Controller (4n, 10\,Hz peak)} & \textbf{Mean} & \textbf{60\,s Survival}\\
+          \midrule
+          \textcolor{navy}{\textbf{1. Two-sided diff.\ ($K_P\!=\!30$)}} & 56\,s & \textbf{0.742 $\pm$ 0.004}\\
+          \textcolor{crimson}{\textbf{2. Gray-code differential}} & 55\,s & \textbf{0.685 $\pm$ 0.005}\\
+          \textcolor{violet!80!black}{3. One-sided differential} & 54\,s & 0.611 $\pm$ 0.005\\
+          \textcolor{boostred}{4. Quantized carrier ($f_c\!=\!5$)} & 50\,s & 0.488 $\pm$ 0.005\\
+          \textcolor{tealaccent}{5. Pooled carrier ($f_c\!=\!5$)} & 49\,s & 0.440 $\pm$ 0.005\\
+          \bottomrule
+        \end{tabular}
+      \end{block}
+      \vspace{0.2em}
+      \begin{block}{Why Differential Designs Dominate at 10\,Hz Peak}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1.5pt}
+          \item \textbf{All 3 differential controllers beat both carriers} by \textbf{+12 to +30\,pp} at equal $10\unit{Hz}$ peak.
+          \item \textbf{Physics:} $1.0\unit{Hz}$ resting rate gives $5\times$ lower upright shot noise than a $5.0\unit{Hz}$ carrier.
+          \item Among carriers, error carrying adds \textbf{+\fourOverPool} (and \textbf{+0.074--0.076} on matched maps).
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+% SLIDE 9: Takeaways & Which Controller to Try First (~1 min)
+%==============================================================================
+\begin{frame}{Takeaways: Which 4-Neuron, 10\,Hz-Peak Controller to Try First?}
+  \vspace{-0.3em}
+  \begin{columns}[T]
+    \begin{column}{0.32\textwidth}
+      \begin{block}{\textcolor{navy}{1.\ Best Overall}}
+        \scriptsize
+        \textbf{Two-sided differential} ($K_P=30\unit{N/rad}$, $E=10^\circ$, $\beta=0$)
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{0.742 $\pm$ 0.004} — clear \#1 at $10\unit{Hz}$ peak
+          \item Uses push--pull modulation ($0.098\text{--}10\unit{Hz}$) around $1.0\unit{Hz}$ rest
+          \item \textbf{Do not smooth} counts ($\beta=0$)
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{block}{\textcolor{crimson}{2.\ Binary ON/OFF Drive}}
+        \scriptsize
+        \textbf{Gray-code differential} ($G=3.0\unit{N}$, weak-on-ties)
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{0.685 $\pm$ 0.005} — clear \#2 at $10\unit{Hz}$ peak
+          \item Needs only two firing levels ($10$ and $0.098\unit{Hz}$) — no analog calibration
+          \item Sender carries rounding error
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.32\textwidth}
+      \begin{block}{\textcolor{boostred}{3.\ No Suppression / 1 Pool}}
+        \scriptsize
+        \textbf{One-sided / Quantized carrier}
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item \textbf{No inhibition below rest?} Use One-sided diff.\ (\textbf{0.611 $\pm$ 0.005}, stays $\ge1\unit{Hz}$).
+          \item \textbf{Single pooled count only?} Quantized carrier (\textbf{0.488}) beats Pooled carrier (\textbf{0.440}) via $\Delta\Sigma$ error carry.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{0.5em}
+  \begin{center}
+  \begin{tikzpicture}
+    \node[draw=navy,fill=softblue,rounded corners=4pt,thick,text width=0.95\linewidth,inner sep=7pt,font=\footnotesize] {%
+      \textbf{Bottom Line (4 Neurons, 10\,Hz Peak, 5 Updates/s):}\quad
+      Four spiking neurons \emph{can} balance an $18\unit{m}$ lunar cartpole for $60\unit{s}$ up to \textbf{74.2\%} of trials.
+      Keeping upright firing low ($1\unit{Hz}$ differential vs.\ $5\unit{Hz}$ carrier) matters most:
+      \textbf{Encoding choice} $\;\succ\;$ \textbf{gain tuning ($K_P$) \& zero smoothing} $\;\succ\;$ \textbf{noise correlations}.};
+  \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+%==============================================================================
+% BACKUP SLIDE 10: Tuning Insights — Smoothing Hurts, Lower Gain Helps
+%==============================================================================
+\begin{frame}{Backup: Smoothing Hurts, Lower Gain Helps (4 Neurons, 10\,Hz)}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \textbf{\scriptsize Smoothing $\bar y_k=(1-\beta)y_k+\beta\bar y_{k-1}$ ($K_P=2Mg$)}\\[2pt]
+      \resizebox{\linewidth}{!}{\input{\moonassets/tmp/smooth_survival.tex}}
+      \vspace{-0.2em}
+      \begin{block}{Why Smoother Commands Hurt Balance}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1.5pt}
+          \item Lag $\tau_\beta=h\frac{\beta}{1-\beta}$ gives $\bar y(t)\approx y(t)-\tau_\beta\dot y(t)$ — acting like \textbf{negative derivative gain} that amplifies swings!
+          \item Even $\beta=0.05$ ($11\unit{ms}$ lag) drops survival by $-2.5\unit{pp}$; $\beta=0.20$ ($50\unit{ms}$, as in Robbins et al.) drops it $-10.7\unit{pp}$.
+        \end{itemize}
+      \end{block}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+      \centering
+      \textbf{\scriptsize 14-Million-Trial Paired Validation (App.\ E.3)}\\[2pt]
+      {\renewcommand{\ref}[1]{4}%
+      \resizebox{\linewidth}{!}{\input{\moonassets/tmp/gain_changes.tex}}}
+      \vspace{-0.15em}
+      \begin{block}{Optimal Two-Sided Baseline}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{1.5pt}
+          \item Lowering $K_P$ from $2Mg\to30\unit{N/rad}$ with \textbf{$\beta=0$} adds \textbf{+3.81\,pp} across 20 starts ($0.704 \to 0.742$).
+          \item Every nonzero $\beta\in\{0.01,0.05,0.10\}$ still reduces survival even at the lower gain.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%==============================================================================
+% BACKUP SLIDE 11: Robustness — Correlated Noise & ±20% Parameter Audit
+%==============================================================================
+\begin{frame}{Backup: Correlated Noise \& $\pm20\%$ Parameter Audit (4 Neurons, 10\,Hz)}
+  \vspace{-0.5em}
+  \begin{columns}[T]
+    \begin{column}{0.51\textwidth}
+      \centering
+      \textbf{\scriptsize Correlated 200\,ms Rate Fluctuations (100k paired trials/pt)}\\[2pt]
+      \resizebox{\linewidth}{!}{\input{\moonassets/tmp/corr_change.tex}}
+      \vspace{-0.2em}
+      {\scriptsize $\operatorname{Var}(C_A-C_B)=\operatorname{Var}(C_A)+\operatorname{Var}(C_B)-2\operatorname{Cov}(C_A,C_B)$: positive A--B correlation reduces noise; within-group correlation adds noise.}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \begin{block}{Encoding Choice Dominates Noise Correlations}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item Worst-case correlation flip at $c=40\%$ ($\pm69\%$ rate swing) shifts 4-neuron survival by only \textbf{0.015} — \textbf{6$\times$ smaller} than the \textbf{0.098} two-sided vs.\ one-sided gap.
+          \item Independent $c=40\%$ fluctuations cost only \textbf{0.032}.
+        \end{itemize}
+      \end{block}
+      \vspace{0.2em}
+      \begin{block}{$\pm20\%$ Decoder Parameter Optimality Check}
+        \scriptsize
+        \begin{itemize}\setlength{\itemsep}{2pt}
+          \item Sweeping $K_P$, $E$, $\alpha$, and $G$ by $\pm20\%$ (1,000--4,000 paired trials per setting) for all 5 controllers with 4 neurons at $10\unit{Hz}$ peak:
+          \item All three differential controllers and pooled carrier are within $\sim1\unit{pp}$ of optimal; quantized carrier gains $+3.2\unit{pp}$ ($0.485 \to 0.517$) with a $7^\circ$ quadratic map, still $>22\unit{pp}$ behind two-sided differential.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\end{document}

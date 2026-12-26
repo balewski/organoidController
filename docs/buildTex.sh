@@ -8,6 +8,8 @@ document_map=(
 3:fit_idleModelV5
 4:train_RL_plant_modelV5_take1
 5:control_moon_cartpole
+6:slides_moon_cartpole
+7:organoid_modelV5b
 )
 
 # Document mapping. Add, remove, or edit an INTEGER:BASENAME entry here.
@@ -59,11 +61,11 @@ if [ ! -f "$tex_file" ]; then
 fi
 
 doc_name="${tex_file%.tex}"
-pdf_dir=.
+out_dir=tmp
 if [ "$doc_name" = control_moon_cartpole ]; then
-    pdf_dir="${doc_name}-assets"
+    assets_dir="${doc_name}-assets"
+    out_dir="$assets_dir/tmp"
 fi
-out_dir="$pdf_dir/tmp"
 mkdir -p "$out_dir"
 
 if ! command -v pdflatex >/dev/null 2>&1; then
@@ -77,7 +79,7 @@ fi
 
 if [ "$doc_name" = control_moon_cartpole ]; then
     (
-        cd "$pdf_dir"
+        cd "$assets_dir"
         python3 moon_pd.py
         python3 moon_spikes.py
         python3 moon_one_sided.py
@@ -110,8 +112,8 @@ pdflatex -interaction=nonstopmode -halt-on-error \
 pdflatex -interaction=nonstopmode -halt-on-error \
     -output-directory="$out_dir" "$tex_file"
 
-pdf_file="${pdf_dir}/${doc_name}.pdf"
-mv -f "${out_dir}/${doc_name}.pdf" "$pdf_file"
+pdf_file="${doc_name}.pdf"
+mv -f "${out_dir}/${pdf_file}" "$pdf_file"
 
 echo "Built $pdf_file (auxiliary files in ${out_dir}/)"
 

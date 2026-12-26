@@ -1,4 +1,4 @@
-"""Four-force control. Run without arguments for a fresh search, --render for validation."""
+"""Quantized carrier control with four force levels. Run without arguments for a fresh search, --render for validation."""
 from array import array
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
@@ -178,6 +178,9 @@ def validate(pool,choices):
         cases = {key:run(cell,'carrier' if key=='prior' else key,spec,TRIALS,
                          5000000+10000*idx,traces=20 if key=='carry' else 1)
                  for key,spec in specs.items()}
+        if cell[0]==5:
+            cases['original10'] = run(cell,'original',(*TUNED,0,0),TRIALS,
+                                      5000000+10000*idx,paired_table=original(10))
         print(cell,{key:case['passes'] for key,case in cases.items()},flush=True)
         return cases
     results = list(pool.map(evaluate,enumerate(CELLS)))
@@ -204,6 +207,11 @@ def probability_cell(results,key):
     def rounded(x):
         return Decimal(str(x)).quantize(Decimal('.001'),rounding=ROUND_HALF_UP)
     return r'$%s\,\pm\,%s$'%(rounded(p),rounded(sd))
+
+
+def exponent_cell(spec):
+    # The nonlinear term vanishes at unit slope.
+    return '---' if spec[1] == 1 else str(spec[2])
 
 
 def actuator(request,unit):
@@ -238,26 +246,31 @@ def render(results,sweep):
             macro(name,[' '.join('(%.5g,%.5g)'%(x,y) for x,y in xy)])
 
         rows,compare = [],[]
-        keys = ('original','prior','paired','carrier','carry')
+        keys = ('original10','prior','paired','carrier','carry')
+        peak10 = [cases for (fc,_),cases in zip(CELLS,results) if fc==5]
         for (fc,n),cases in zip(CELLS,results):
             if fc!=5 and n==4:
                 rows.append(r'\midrule')
-                compare.append(r'\midrule')
             case = cases['carry']
             edge,a,p,g,k = case['spec']
             head = [sig(fc) if n==4 else '',str(n)]
-            rows.append(head+[sig(edge),sig(a),str(p),sig(case['seconds'])]+[
+            rows.append(head+[sig(edge),sig(a),exponent_cell(case['spec']),sig(case['seconds'])]+[
                 format(cases[key]['passes'],',') for key in ('stepped','quant','carry')])
-            compare.append(head+[probability_cell([cases],key) for key in keys])
+            if fc==5:
+                compare.append([str(n)]+[probability_cell([cases],key) for key in keys])
             plots.append(dict(peak=fc,pairs=n//2,title=f'{n} neurons',
                        later=dict(paths=[v['angle'] for v in case['paths'][1::2]],
                                 survivors=case['passes'])))
-        compare += [r'\midrule',['Mean','']+[probability_cell(results,key) for key in keys]]
+        compare += [r'\midrule',['Mean']+[probability_cell(peak10,key) for key in keys]]
         macro('qrows',rows)
+        for name,key in [('qStepped','stepped'),('qSmooth','quant'),('qCorrected','carry')]:
+            passes = sum(row[key]['passes'] for row in results)
+            trials = sum(row[key]['trials'] for row in results)
+            print(fr'\def\{name}{{{100*passes/trials:.0f}\%}}',file=f)
         macro('qcompare',compare)
-        for key in results[0]:
-            delta,sd = estimate(results,'carry',key)
-            print(key,probability_cell(results,key),
+        for key in keys:
+            delta,sd = estimate(peak10,'carry',key)
+            print('peak10',key,probability_cell(peak10,key),
                   'equivalent' if abs(delta)<=sd else 'different')
         # Use the mapping associated with each actual population size.
         ramp = results[CELLS.index((10,4))]['carry']['spec']

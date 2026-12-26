@@ -1,4 +1,4 @@
-"""Differential bit pairs for four force levels. Use --search to repeat tuning."""
+"""Gray-code differential control with four force levels. Use --search to repeat tuning."""
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal, ROUND_HALF_UP
 from itertools import product
@@ -39,8 +39,8 @@ def compile_worker():
                     HERE/'moon_bits.cpp','-o',WORKER],check=True)
 
 
-def run(copies,specs,n,seed,starts=STARTS,traces=0,peak=10):
-    args=(copies,n,len(starts),STEPS,BINS,GAP,seed,traces,H,LIMIT,M,MP,L,G,KP,*bit_probabilities(peak))
+def run(copies,specs,n,seed,starts=STARTS,traces=0,peak=10,gain=KP):
+    args=(copies,n,len(starts),STEPS,BINS,GAP,seed,traces,H,LIMIT,M,MP,L,G,gain,*bit_probabilities(peak))
     rows=[args,*starts]+[(g,radians(e),a,p,c,*(tie or [0])) for g,e,a,p,c,*tie in specs]
     data=''.join(' '.join(map(str,row))+'\n' for row in rows)
     lines=subprocess.check_output([WORKER],input=data,text=True).splitlines()
@@ -130,20 +130,24 @@ def practical(pool,sizes=COPIES):
 
 # G (N), full-scale angle (degrees), slope, exponent, labeling, weak tie flag.
 SELECTED = {1:(3.,10,.75,2,0,1),2:(2.8,10,.5,3,0,1),3:(2.8,12,.40,2,0,1)}
+# Re-tuned within +-20% at 5 Hz (KP = 1.2 * 2Mg, E = -20%, alpha = +20%) to offset bit-error attenuation.
+SELECTED_5HZ = {1:(3.,8.,.90,2,0,1),2:(2.8,8.,.60,3,0,1),3:(2.8,9.6,.48,2,0,1)}
+GAIN_5HZ = 1.2*KP
 DIRECT = {1:(2.2,5.5,0,0,1),2:(2.,6.5,0,0,0),3:(2.,6.5,0,0,0)}
 
 
 def validate(pool):
     jobs={}
     for peak,copies in product(RATES,COPIES):
-        spec=SELECTED[copies]
+        spec=SELECTED_5HZ[copies] if peak==5 else SELECTED[copies]
+        gain=GAIN_5HZ if peak==5 else KP
         variants=dict(selected=spec)
         if peak==10:
             variants.update(fair=(*spec[:-1],0),direct=DIRECT[copies],
                             binary=(*spec[:4],1,0),parity=(*spec[:4],2,0))
         for name,v in variants.items():
-            jobs[peak,copies,name]=pool.submit(run,copies,[v],TESTS,26000000,STARTS,1,peak)
-        jobs[peak,copies,'start']=pool.submit(run,copies,[spec],1000,27000000,[START],10,peak)
+            jobs[peak,copies,name]=pool.submit(run,copies,[v],TESTS,26000000,STARTS,1,peak,gain)
+        jobs[peak,copies,'start']=pool.submit(run,copies,[spec],1000,27000000,[START],10,peak,gain)
     results={rate:{k:{} for k in COPIES} for rate in RATES}
     for (peak,k,name),job in jobs.items():
         r=results[peak][k][name]=job.result()
@@ -267,7 +271,7 @@ def render(results):
     def cell(r,key):
         return cell_for_cases([r],key)
     raster(SELECTED[1])
-    titles = {4*k:fr'{4*k} neurons, $\alpha={SELECTED[k][2]:.2f}$' for k in COPIES}
+    titles = {4*k:f'{4*k} neurons' for k in COPIES}
     population_paths({(peak,4*k):results[peak][k]['start']
                       for peak,k in product(RATES,COPIES)},'bit_paths.tex',column_titles=titles)
     def law(p,k):

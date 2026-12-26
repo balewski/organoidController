@@ -1,13 +1,14 @@
 \newpage
-\section{Quantized one-sided control with four force levels}
+\section{Quantized carrier control with four force levels}
 \label{sec:four}
 \input{\moonassets/tmp/quantized_tables.tex}
-\input{\moonassets/tmp/four_tables.tex}
-Here \emph{one-sided} means that all $N_{\rm tot}$ neurons share one
-rate. The receiver rounds the force. Let $G=5.0\unit{N}$ be the smaller
+All $N_{\rm tot}$ neurons share a carrier rate $f_c$ at upright.
+Tilt modulates their common rate from zero to $2f_c$.
+The receiver pools their spikes and rounds the force.
+Let $G=5.0\unit{N}$ be the smaller
 force magnitude. The quantizer $Q$ selects the nearest of $\pm G,\pm2G$.
 Ties favor larger magnitudes, with a random sign at zero. Let $E$ be the
-full-scale tilt, $f_c$ the carrier and $C_{\rm ref}=N_{\rm tot}h f_c$
+full-scale tilt and $C_{\rm ref}=N_{\rm tot}h f_c$
 the upright count. From the pooled count $C_k$ in window $k$, compute
 the decoded signal $y_k$ and limited request $u_k$ using $K_P=2Mg$.
 \begin{equation}
@@ -35,8 +36,8 @@ at rate $f(\theta)$, with full excursion $A=f_c$.
 \end{equation}
 \begin{center}
 \input{\moonassets/tmp/quantized_raster.tex}
-\captionof{figure}{Quantized one-sided control with four neurons,
-$f_c=10\unit{Hz}$, $E=6.0^\circ$, $\alpha=0.50$ and $n=3$.
+\captionof{figure}{Quantized carrier control with four neurons,
+$f_c=10\unit{Hz}$, $E=7.0^\circ$, $\alpha=0.50$ and $n=3$.
 (a) Prescribed tilt. (b) Shared rate and independent spikes.
 (c) Force selected for the next $200\unit{ms}$ window.}
 \label{fig:qforce}
@@ -46,10 +47,10 @@ $f_c=10\unit{Hz}$, $E=6.0^\circ$, $\alpha=0.50$ and $n=3$.
 \subsection{From the requested force to the applied force}
 \paragraph{Example with four neurons.}
 Near upright the rate changes by $\alpha f_c/E$ per unit of tilt,
-or $0.83\unit{Hz/deg}$ in Figure~\ref{fig:qforce}. We retain the
+or $0.71\unit{Hz/deg}$ in Figure~\ref{fig:qforce}. We retain the
 $4.0\unit{ms}$ minimum spike spacing. Here $C_{\rm ref}=8$.
-One excess spike adds $0.46\unit{N}$ to the request before clipping,
-so 12 spikes request $1.8\unit{N}$.
+One excess spike adds $0.54\unit{N}$ to the request before clipping,
+so 12 spikes request $2.2\unit{N}$.
 
 \paragraph{Direct threshold for comparison.}
 Let $d_k=C_k-C_{\rm ref}$ be the excess count and $K$ a positive
@@ -81,7 +82,7 @@ The last count at $20\unit{s}$ would set the next command.}
 \label{fig:qcommands}
 \end{center}
 
-At the settings in Figure~\ref{fig:qforce}, a silent window requests about $-3.7\unit{N}$. Repeatedly applying
+At the settings in Figure~\ref{fig:qforce}, a silent window requests about $-4.3\unit{N}$. Repeatedly applying
 $-5.0\unit{N}$ would push too hard. The stored error occasionally
 changes the sign of the next command. Even when the orange trace
 is constant, the blue trace keeps switching.
@@ -94,7 +95,7 @@ Each panel shows the slope $\alpha$ used in Eq.~\eqref{eq:pooled-rate}.
 
 \begin{center}
 \input{\moonassets/tmp/four_timing.tex}
-\captionof{figure}{Quantized one-sided control with a windowed decoder.
+\captionof{figure}{Quantized carrier control with a windowed decoder.
 Rows give the carrier frequency and columns the total neuron count.
 Dots show the first ten trials every $200\unit{ms}$. Orange highlights
 the first trial. Each panel counts how many of 1,000 trials stayed
@@ -119,10 +120,11 @@ $\alpha$ and exponent $n$ selected in \ref{app:four-sweep}.
 We keep $G=5.0\unit{N}$ throughout.
 
 \begin{center}
-\captionof{table}{Quantized one-sided control with a windowed decoder. A pass requires all 300 updates inside the cone.
+\captionof{table}{Quantized carrier control with a windowed decoder. A pass requires all 300 updates inside the cone.
 Mean duration is capped at $60\unit{s}$. The uncertainty is the Monte
 Carlo standard error of survival, calculated within
-each start and combined with equal weights.}
+each start and combined with equal weights. A dash marks the linear
+map ($\alpha=1.0$), for which $n$ has no effect.}
 \label{tab:pooled-sizes}
 \small
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrrrr@{}}
@@ -154,5 +156,6 @@ commands stay the same.
 The rows change both the firing budget and the selected mapping.
 The higher carrier requires each neuron to sustain a higher peak rate.
 The separate validation in \ref{app:four-sweep} uses 1,000 trials
-per configuration. Section~\ref{sec:comparison} checks the alternative
-$E=7.0^\circ$ mapping with four neurons.
+per configuration. Section~\ref{sec:five-methods} compares all five
+controllers at a matched $10\unit{Hz}$ peak ($f_c=5.0\unit{Hz}$ here),
+and Section~\ref{sec:comparison} tests matched rate mappings at that peak.
